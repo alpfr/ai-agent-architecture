@@ -84,6 +84,33 @@ Never use real private data or an employer's information in a public project.
 
 This is a suggestion, and the times vary a lot between people.
 
+Solid arrows show the usual order. Dotted arrows show things that help or that may come later. A job is not guaranteed at any stage.
+
+```mermaid
+flowchart TD
+    S1["<b>First 3 months</b><br/>Python basics, this course,<br/>one free tutorial"]
+    S2["<b>3 to 6 months</b><br/>SQL, Git, testing,<br/>first complete project"]
+    S3["<b>6 to 12 months</b><br/>Second project for a real user,<br/>basic cloud skills, feedback"]
+    ALONG["<b>Alongside</b><br/>Internships, volunteering,<br/>a subject you know well"]
+
+    S1 --> S2 --> S3
+    ALONG -.-> S2
+    ALONG -.-> S3
+
+    S3 --> R1["<b>Use AI in your field</b><br/>Health, teaching, finance,<br/>design, and others"]
+    S3 --> R2["<b>Common first jobs</b><br/>Developer, data analyst,<br/>testing, IT support"]
+
+    R1 -.-> L["<b>Later, with experience</b><br/>AI or agent engineer, security,<br/>machine learning, AI governance"]
+    R2 -.-> L
+
+    classDef stage fill:#16213e,stroke:#2e86c1,color:#fff
+    classDef side fill:#533483,stroke:#533483,color:#fff
+    classDef job fill:#1e7e45,stroke:#1e7e45,color:#fff
+    class S1,S2,S3 stage
+    class ALONG side
+    class R1,R2,L job
+```
+
 | Stage | Focus |
 |---|---|
 | **First 3 months** | Python basics, this course, and one free tutorial |

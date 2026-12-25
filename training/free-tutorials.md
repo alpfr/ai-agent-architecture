@@ -4,6 +4,39 @@ Checked on **2026-12-25**. Offers change, so check the page before you assign on
 
 ## Pick One to Start
 
+Follow the questions in the diagram, or use the table below it. Links to every tutorial are further down the page.
+
+```mermaid
+flowchart TD
+    Q1{"Can you write a<br/>simple Python function?"}
+    Q1 -->|"No"| Q2{"Do you want<br/>to learn to code?"}
+    Q1 -->|"Yes"| Q3{"What interests<br/>you most?"}
+
+    Q2 -->|"Not now"| A["Elements of AI, Part 1<br/>then AI Fluency for Students"]
+    Q2 -->|"Yes"| PY["Learn basic Python first"]
+    PY --> Q3
+
+    Q3 -->|"How LLMs work"| B["Machine Learning Crash Course<br/>LLM module"]
+    Q3 -->|"Building agents"| C["Hugging Face<br/>Agents Course"]
+    Q3 -->|"Security"| D["Lesson 6<br/>then Agent Breaker"]
+
+    B --> B2["LLM Course"]
+    C --> C2["Introduction to LangGraph<br/>or Model Context Protocol"]
+    D --> D2["OWASP Top 10 for LLMs"]
+
+    A --> P["Make a project<br/>you can explain"]
+    B2 --> P
+    C2 --> P
+    D2 --> P
+
+    classDef question fill:#0f3460,stroke:#2e86c1,color:#fff
+    classDef tutorial fill:#533483,stroke:#533483,color:#fff
+    classDef goal fill:#1e7e45,stroke:#1e7e45,color:#fff
+    class Q1,Q2,Q3 question
+    class A,PY,B,C,D,B2,C2,D2 tutorial
+    class P goal
+```
+
 | If you are | Start with |
 |---|---|
 | New to AI, with no coding | Elements of AI, Part 1 |
