@@ -106,6 +106,18 @@ Higher means more complex, not better.
 
 Current model names and prices are in [Model Selection](models.md). Start with one model, and tune its effort setting before you add a router.
 
+## Guardrails
+
+| Check | Must have |
+|---|---|
+| User input | Sign-in, rate and size limits |
+| Tool results | Treat as untrusted |
+| Tool calls | Allow-list, argument limits, approval for risky actions |
+| Output | Data checks, grounding |
+| Whole run | Step, time, and cost limits, kill switch |
+
+Enforce rules in code. Filters and prompts only reduce how often the limits are tested. See [Guardrails](guardrails.md).
+
 ## Context and Cost
 
 - Keep the prompt prefix stable (tools, system prompt, history) so that caching works

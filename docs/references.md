@@ -15,6 +15,9 @@ Sources behind the techniques and standards named in this repository. Last revie
 
 | Topic | Source |
 |---|---|
+| Prompting reasoning models | OpenAI, [Reasoning best practices](https://developers.openai.com/api/docs/guides/reasoning-best-practices) |
+| Prompt structure and examples | Google, [Prompt design strategies](https://ai.google.dev/gemini-api/docs/prompting-strategies) |
+| Grounding answers in sources | Anthropic, [Reduce hallucinations](https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-hallucinations) |
 | Practical guidance on agent design patterns | Anthropic, [Building effective agents](https://www.anthropic.com/engineering/building-effective-agents) |
 | Managing context: just-in-time loading, compaction, notes, sub-agents | Anthropic, [Effective context engineering for AI agents](https://anthropic.com/engineering/effective-context-engineering-for-ai-agents) |
 | Tool design | Anthropic, [Writing tools for agents](https://anthropic.com/engineering/writing-tools-for-agents) |
@@ -23,7 +26,7 @@ Sources behind the techniques and standards named in this repository. Last revie
 | When multi-agent systems pay off, and what they cost | Anthropic, [How we built our multi-agent research system](https://www.anthropic.com/engineering/multi-agent-research-system) |
 | Evaluation, pass@k and pass^k | Anthropic, [Demystifying evals for AI agents](https://anthropic.com/engineering/demystifying-evals-for-ai-agents) |
 
-Much of this section comes from one vendor. The patterns are general, but test them on the models you use.
+Much of this section comes from model providers, mostly one. The patterns are general, but test them on the models you use.
 
 ## Tool Integration
 
@@ -36,6 +39,7 @@ Much of this section comes from one vendor. The patterns are general, but test t
 | Topic | Source |
 |---|---|
 | Common risks for LLM applications | [OWASP Top 10 for LLM Applications](https://genai.owasp.org/llm-top-10/) |
+| Limits of filter-based defenses | Nasr et al., [The Attacker Moves Second](https://arxiv.org/abs/2510.09023v1) |
 | Risks specific to agents | [OWASP Top 10 for Agentic Applications](https://genai.owasp.org/2025-12-09/owasp-top-10-for-agentic-applications-the-benchmark-for-agentic-security-in-the-age-of-autonomous-ai/) |
 
 ## Operations and Governance
@@ -45,6 +49,8 @@ Much of this section comes from one vendor. The patterns are general, but test t
 | Governing agents: approvals, monitoring, ability to interrupt | OpenAI, [Practices for Governing Agentic AI Systems](https://cdn.openai.com/papers/practices-for-governing-agentic-ai-systems.pdf) |
 | Roles, shutdown, incident response, decommissioning | UC Berkeley CLTC, [Agentic AI Risk-Management Standards Profile](https://cltc.berkeley.edu/agentic-ai-risk-management-standards-profile) |
 | How people oversee agents in practice | Anthropic, [Measuring agent autonomy](https://www.anthropic.com/research/measuring-agent-autonomy) |
+
+Laws and official guidance are listed in [Compliance](compliance.md).
 
 ## Observability
 

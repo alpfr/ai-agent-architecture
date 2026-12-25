@@ -1,6 +1,8 @@
 # AI Agent Architecture
 
-A practical reference for understanding how AI agents work — structured around how they're actually built, not as a simplified linear pipeline.
+A practical guideline for using large language models (LLMs) with AI agents: how agents work, and how to design, build, secure, test, and run them. It is structured around how agents are actually built, not as a simplified linear pipeline.
+
+**New here?** Start with [Using LLMs in Agents](docs/llm-guidelines.md) for the core guidelines, or the [Quick Reference](docs/quick-reference.md) for the architecture.
 
 ## Architecture Diagram
 
@@ -53,11 +55,14 @@ graph TD
 
 | Document | Description |
 |---|---|
+| [Using LLMs in Agents](docs/llm-guidelines.md) | Twelve core guidelines, what to leave to code, writing instructions, reliable output, and handling failures |
 | [Architecture Guide](docs/architecture.md) | When to use an agent, and a full breakdown of every layer and step |
 | [Harness Engineering](docs/harness-engineering.md) | The code and infrastructure around the model: tool design, context, caching, recovery, checklist |
 | [Example agent](examples/README.md) | Runnable minimal harness with tests (standard library only) |
 | [Evaluation and Testing](docs/evaluation.md) | How to measure whether an agent works |
 | [Security Threat Model](docs/security.md) | Prompt injection, excessive agency, exfiltration, MCP and multi-agent risks, OWASP mapping, and controls |
+| [Guardrails](docs/guardrails.md) | Which checks and limits to use, where they go, and how to test them |
+| [Compliance](docs/compliance.md) | EU and US rules to know, shared controls, and an agent inventory. Not legal advice |
 | [Operations and Usage](docs/operations.md) | Staged autonomy, releases, incidents, data retention, and how to work with agents |
 | [Use Cases](docs/use-cases.md) | Applications by domain, reference architectures, and a worked example (attendance dashboard assistant) |
 | [Model Selection](docs/models.md) | Current models by tier, how to choose, and reducing cost. The only file that names models |
@@ -69,12 +74,13 @@ graph TD
 
 1. **This README**: the mental model and diagram.
 2. [Quick Reference](docs/quick-reference.md): a one-page summary.
-3. [Architecture Guide](docs/architecture.md): each layer and step in detail.
-4. [Harness Engineering](docs/harness-engineering.md) and the [example agent](examples/README.md): the code around the model.
-5. [Evaluation](docs/evaluation.md) and [Security](docs/security.md): how to test and protect an agent.
-6. [Operations and Usage](docs/operations.md): how to release, run, and use an agent.
-7. [Use Cases](docs/use-cases.md) and [Model Selection](docs/models.md): where agents apply and how to choose models.
-8. [Flow Diagrams](docs/flow-diagram.md) and [References](docs/references.md): for reference.
+3. [Using LLMs in Agents](docs/llm-guidelines.md): the core guidelines, with links to the detail.
+4. [Architecture Guide](docs/architecture.md): each layer and step in detail.
+5. [Harness Engineering](docs/harness-engineering.md) and the [example agent](examples/README.md): the code around the model.
+6. [Evaluation](docs/evaluation.md), [Security](docs/security.md), and [Guardrails](docs/guardrails.md): how to test and protect an agent.
+7. [Operations and Usage](docs/operations.md) and [Compliance](docs/compliance.md): how to release, run, and use an agent, and the rules to check.
+8. [Use Cases](docs/use-cases.md) and [Model Selection](docs/models.md): where agents apply and how to choose models.
+9. [Flow Diagrams](docs/flow-diagram.md) and [References](docs/references.md): for reference.
 
 ## Model vs Harness
 
@@ -92,11 +98,14 @@ ai-agent-architecture/
 ├── diagrams/
 │   └── ai-agent-architecture.png     # Full-size diagram (2400x1400)
 ├── docs/
+│   ├── llm-guidelines.md
 │   ├── architecture.md
 │   ├── harness-engineering.md
 │   ├── evaluation.md
 │   ├── security.md
+│   ├── guardrails.md
 │   ├── operations.md
+│   ├── compliance.md
 │   ├── use-cases.md
 │   ├── models.md
 │   ├── flow-diagram.md

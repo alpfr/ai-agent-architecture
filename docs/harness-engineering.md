@@ -378,6 +378,8 @@ flowchart LR
 | **Human gate** | Before irreversible actions | Pause and require human approval (delete, deploy, financial transactions) |
 | **Grounding check** | Before Respond | Verify claims against retrieved sources, flag unsupported statements |
 
+Filters reduce risk but can be bypassed, so back them with limits in code. See [Guardrails](guardrails.md).
+
 ### Memory Harness
 
 ```mermaid
@@ -709,4 +711,5 @@ A practical checklist for building a production-grade agent harness. The order m
 - [Example agent](../examples/README.md): a runnable version of the core harness pieces
 - [Evaluation and Testing](evaluation.md): measuring whether the agent works
 - [Security Threat Model](security.md): threats and the harness controls that address them
+- [Using LLMs in Agents](llm-guidelines.md): instructions, reliable output, and model failures
 - [Operations and Usage](operations.md): releasing, running, and using the agent

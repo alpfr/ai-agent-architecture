@@ -21,11 +21,13 @@
 
 > 📖 **Looking for real-world applications and model recommendations?** See [Use Cases](use-cases.md) and [Model Selection](models.md).
 >
+> 💬 **Working on the model side: instructions, output, and failures?** See [Using LLMs in Agents](llm-guidelines.md).
+>
 > 🔩 **Want to understand the engineering that wraps the model?** See [Harness Engineering](harness-engineering.md).
 >
 > ✅ **Testing and protecting an agent?** See [Evaluation](evaluation.md) and [Security](security.md).
 >
-> 🚦 **Releasing, running, or using an agent?** See [Operations and Usage](operations.md).
+> 🚦 **Releasing, running, or using an agent?** See [Operations and Usage](operations.md) and [Compliance](compliance.md).
 
 ---
 
@@ -105,7 +107,7 @@ These are not steps. They run continuously across every cycle of the loop.
 | Human-in-the-Loop | Gate critical or irreversible actions behind human approval |
 | Grounding Checks | Validate LLM outputs against source data to reduce hallucination |
 
-**Why it's a layer, not a step:** A safety check only at input misses unsafe tool calls, hallucinated outputs, or prompt injection via retrieved documents. Safety must wrap every stage.
+**Why it's a layer, not a step:** A safety check only at input misses unsafe tool calls, hallucinated outputs, or prompt injection via retrieved documents. Safety must wrap every stage. See [Guardrails](guardrails.md) for what to check at each point.
 
 ### Layer B: Memory
 

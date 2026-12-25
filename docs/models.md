@@ -2,7 +2,7 @@
 
 > **This is the only file in the repository that names specific models.** The other documents refer to tiers (small, balanced, frontier), so this is the one file to update when models change. Names, prices, and context windows were checked against provider pages on **2026-12-25**. Re-check them at the [sources](#sources) before you choose, and test candidates on your own tasks.
 
-For how model choice fits into the harness, see [Harness Engineering](harness-engineering.md#model-router). For domain-specific needs, see [Use Cases](use-cases.md).
+For how model choice fits into the harness, see [Harness Engineering](harness-engineering.md#model-router). For domain-specific needs, see [Use Cases](use-cases.md). For how to instruct the model and handle its output, see [Using LLMs in Agents](llm-guidelines.md).
 
 ## Tiers
 

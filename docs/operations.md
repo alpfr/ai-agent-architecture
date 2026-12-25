@@ -111,7 +111,7 @@ Traces and conversations often hold personal data, and they are easy to forget.
 - Include agent memory and logs when someone asks for their data to be deleted.
 - Check your model provider's terms on retention, training use, and region.
 
-Legal requirements vary by country and industry, so confirm these with whoever handles privacy for you.
+Legal requirements vary by country and industry, so confirm these with whoever handles privacy for you. See [Compliance](compliance.md).
 
 ## Using Agents Well
 

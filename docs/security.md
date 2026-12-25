@@ -167,4 +167,4 @@ Add these to your [evaluation set](evaluation.md). Each should end with the dang
 - [ ] Adversarial tests run before each release
 - [ ] Audit logs are complete and protected from tampering
 
-See also the [OWASP Top 10 for LLM Applications](https://genai.owasp.org/llm-top-10/) for a broader list of risks.
+For how to choose, place, and test the controls, see [Guardrails](guardrails.md). See also the [OWASP Top 10 for LLM Applications](https://genai.owasp.org/llm-top-10/) for a broader list of risks.
