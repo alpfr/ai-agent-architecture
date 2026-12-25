@@ -392,7 +392,7 @@ graph TD
 
 ## Worked Example: Ask-the-Data Assistant
 
-A small, read-only agent for a church attendance dashboard (FastAPI on Cloud Run, Firestore, Identity-Aware Proxy). Executives ask questions such as "How did Sunday attendance trend in Q3?" and get answers computed from stored counts. The full spec is in [`.kiro/specs/attendance-data-assistant/`](../.kiro/specs/attendance-data-assistant/) (requirements, design, tasks). The implementation target is a separate repository.
+A small, read-only agent for a church attendance dashboard (FastAPI on Amazon EKS behind an ALB with Cognito sign-in, DynamoDB for data). Executives ask questions such as "How did Sunday attendance trend in Q3?" and get answers computed from stored counts. The full spec is in [`.kiro/specs/attendance-data-assistant/`](../.kiro/specs/attendance-data-assistant/) (requirements, design, tasks). The implementation target is a separate repository. The spec also covers moving that dashboard from Google Cloud to AWS (EKS, ALB, Cognito, DynamoDB, Bedrock).
 
 | Loop step | How the example uses it |
 |---|---|
@@ -408,7 +408,7 @@ A small, read-only agent for a church attendance dashboard (FastAPI on Cloud Run
 | Memory | Last 5 question and answer pairs per user session, in process, never persisted |
 | Observability | One structured trace per question in Cloud Logging, with token counts and outcome |
 
-**Models:** Gemini on Vertex AI through the Cloud Run service account (no API key). Verify the current model id first.
+**Models:** A model on Amazon Bedrock through an EKS Pod Identity role (no API key). Verify the current model id and that it is enabled in the Region first.
 **Tools:** 4 read-only functions over the existing cached counts
 **Harness maturity:** L2 (single agent, bounded loop, evaluation set)
 **Complexity:** Low to medium. The numbers come from deterministic code, so the main risks are grounding and prompt injection. See [Security](security.md) and [Evaluation](evaluation.md).

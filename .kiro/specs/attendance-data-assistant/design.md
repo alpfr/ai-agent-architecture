@@ -2,51 +2,70 @@
 
 ## Overview
 
-The Assistant adds a read-only question-answering agent to the existing JHB attendance dashboard (FastAPI on Cloud Run, Firestore `counts` collection, IAP sign-in). It follows this repository's agent architecture: a bounded Perceive → Reason → Plan → Act → Observe → Respond loop, wrapped by Safety, Memory and Observability layers.
+This design moves the JHB attendance dashboard (FastAPI, static page) from Google Cloud to AWS on Amazon EKS, and adds a read-only question-answering Assistant. The Assistant follows this repository's agent architecture: a bounded Perceive → Reason → Plan → Act → Observe → Respond loop, wrapped by Safety, Memory and Observability layers.
 
 Key decisions:
 
 | Decision | Choice | Reason |
 |---|---|---|
-| Language and framework | Python, as a new `app/assistant/` package inside the dashboard | Matches the existing FastAPI app and container (Requirement 10.1) |
+| Compute | Amazon EKS with a managed node group (2 small x86 nodes across 2 zones), Deployment with 2 replicas | Requested. EKS has a control-plane charge and always-on nodes, so it costs more than Cloud Run for this small app. The docs state this and point to current AWS pricing (Requirement 15.9) |
+| Ingress and TLS | AWS Load Balancer Controller creates an ALB from an Ingress. ACM certificate, HTTP redirects to HTTPS | Standard EKS pattern (Requirement 15.6) |
+| Sign-in | ALB `authenticate-cognito` action with a Cognito user pool that federates Google Workspace | Keeps the existing Google accounts, and the app still has no password or login UI (Requirement 12) |
+| Access list | The app checks the verified email against `ACCESS_EMAILS` and `ACCESS_DOMAINS` and returns 403 otherwise | Replaces IAM-managed IAP access. A federated Google user would otherwise be admitted to the pool without an allow-list |
+| Data store | DynamoDB table `counts`, partition key `id`, on-demand, point-in-time recovery | Same one-item-per-count model as Firestore, no always-on database (Requirement 13) |
+| Model access | Amazon Bedrock through the Converse API, authenticated by the Pod_Role (EKS Pod Identity) | No API keys in the repo, image or Secrets (Requirement 10.3). Model id comes from an environment variable and must be checked against models enabled in the account and region |
+| Language and layout | Python, new `app/assistant/` package, changes to `app/auth.py` and `app/store.py` | Matches the existing app |
 | Where numbers come from | Deterministic Python tools compute every figure. The model never does arithmetic | Grounding and trust (Requirements 4, 6) |
-| Model access | Vertex AI Gemini through the Google Gen AI SDK, authenticated by the Cloud Run service account via Application Default Credentials | No API key in the repo or image (Requirement 10.3). The service account needs `roles/aiplatform.user` in addition to `roles/datastore.user` |
-| Model name and limits | Environment variables. The default model id must be checked against Google's current model list when implementing | Model names change often (Requirement 10.2) |
-| Model abstraction | A small `ModelClient` protocol with a Vertex implementation and a scripted stub | Offline tests (Requirement 10.5) and provider swap |
-| Tools | Pure functions over the rows returned by the existing `all_counts()` cache | One Firestore read per question at most (Requirement 4.6). The existing API is untouched (Requirement 10.4) |
-| Session memory | In-process dict keyed by user email and a browser-generated session id, 5 pairs, 30-minute idle expiry | Nothing persisted (Requirement 8). Cloud Run may run several instances, so a follow-up that reaches a different instance loses context. The design accepts this and sets `max-instances` guidance in the docs |
-| Rate limit | In-process sliding window per user | Same single-small-service assumption. Documented limit, not a hard global guarantee across instances |
-| Response mode | One JSON response per question, no streaming | Matches Requirement 1.2 and keeps the page simple |
+| Model abstraction | `ModelClient` protocol with a Bedrock implementation and a scripted stub | Offline tests (Requirement 10.5) and provider swap |
+| Session memory and rate limit | In-process, per pod. The ALB uses cookie stickiness so a user's follow-ups reach the same pod | Nothing persisted (Requirement 8). If a pod restarts, that user's context resets. The rate limit is per pod, so the effective limit can be up to 20 times the replica count per hour. The docs state this |
+| Infrastructure as code | `eksctl` cluster config, plain Kubernetes manifests applied with `kubectl`, numbered shell scripts using the AWS CLI | Mirrors the existing numbered scripts. No Terraform state to manage for a small app |
+| Logs | JSON to stdout, collected by the Amazon CloudWatch Observability add-on into CloudWatch Logs | No extra agent code (Requirement 9.2) |
 
 ## Architecture
 
 ```mermaid
 graph TD
-    U["Browser: Assistant panel"] -->|"POST /api/assistant/ask"| IAP["Identity-Aware Proxy"]
-    IAP --> API["FastAPI route"]
-    API --> SG["Safety: kill switch, rate limit, input filter"]
-    SG --> P["Perceive: resolve names, dates, memory slots"]
+    U["Browser"] -->|"HTTPS"| ALB["ALB: ACM cert, Cognito sign-in"]
+    ALB <--> COG["Cognito user pool + Google Workspace"]
+    ALB -->|"x-amzn-oidc-data"| POD["Dashboard pods on EKS (2 replicas)"]
+    POD --> AUTH["Auth: verify token, access list"]
+    AUTH --> SG["Safety: kill switch, rate limit, input filter"]
+    SG --> P["Perceive: names, dates, memory slots"]
     P --> R["Reason and Plan"]
-    R -->|"tool call request"| G["Tool gate: schema validation"]
+    R -->|"tool call"| G["Tool gate: schema validation"]
     G --> T["Query tools"]
     T --> C["all_counts() 30 s cache"]
-    C --> F[("Firestore counts")]
-    T --> O["Observe: limits, repeat detection, retry"]
+    C --> D[("DynamoDB counts")]
+    T --> O["Observe: limits, repeats, retry"]
     O -->|"not done"| R
     O -->|"done"| RS["Respond: grounding check, output filter"]
-    R <--> M["ModelClient: Vertex AI Gemini"]
-    RS --> API
+    R <--> M["ModelClient: Amazon Bedrock"]
     MEM["Session memory"] <--> P
     MEM <--> RS
-    TR["Trace writer: Cloud Logging JSON"] -.-> API
-    TR -.-> O
+    TR["Trace writer: stdout JSON"] -.-> CW["CloudWatch Logs"]
+    PR["Pod_Role via Pod Identity"] -.-> D
+    PR -.-> M
 ```
 
-The route is added to the existing app without changing `/api/counts`, `/api/config`, `/api/me` or `/api/counts` POST.
+### AWS resources
+
+| Resource | Purpose |
+|---|---|
+| EKS cluster and managed node group | Runs the Dashboard pods |
+| Add-ons | VPC CNI, CoreDNS, kube-proxy, EKS Pod Identity Agent, Amazon CloudWatch Observability |
+| AWS Load Balancer Controller | Creates the ALB from the Ingress |
+| ECR repository | Holds the Dashboard image (`linux/amd64`) |
+| ACM certificate and DNS record | HTTPS on the Dashboard host name |
+| Cognito user pool, app client, domain, Google identity provider | ALB sign-in |
+| DynamoDB table `counts` | Counts storage |
+| IAM role (Pod_Role) | `dynamodb:GetItem/Scan/PutItem/BatchWriteItem/DeleteItem` on the table, `bedrock:InvokeModel` on the chosen model, associated to the service account `jhb-attendance` in its namespace |
+| Security groups | Pods accept traffic only from the ALB security group |
+
+The Ingress carries the annotations for the scheme, ACM certificate, listener ports, HTTP to HTTPS redirect, `authenticate-cognito` action, health check path `/healthz`, and target group stickiness.
 
 ### Request flow
 
-1. The route reads the signed-in user from the existing `current_user` dependency.
+1. The route reads the signed-in user from the `current_user` dependency, which now verifies the ALB Identity_Header and the Access_List.
 2. Safety checks run: kill switch, rate limit, length validation, input filter.
 3. Perceive loads session memory, resolves display names to keys using `config.json`, and resolves relative periods using the server date.
 4. The loop runs up to `ASSISTANT_MAX_ITERATIONS`. Each cycle sends the conversation to the model, validates any requested tool call, runs it, and checks the result.
@@ -67,7 +86,7 @@ app/assistant/
   loop.py          # AgentLoop: plan, act, observe, limits, retry
   grounding.py     # number extraction and GroundingChecker
   memory.py        # SessionMemory
-  model.py         # ModelClient protocol, VertexModelClient, ScriptedModelClient
+  model.py         # ModelClient protocol, BedrockModelClient, ScriptedModelClient
   trace.py         # Trace, TraceWriter, metrics
   settings.py      # environment variable parsing with defaults
 tests/assistant/   # unit, property and integration tests
@@ -128,11 +147,11 @@ Semantics follow the dashboard: averages skip dates with no document, and a coun
 
 ### Memory layer
 
-`SessionMemory` stores up to 5 `(question, slots, answer)` entries per `(email, session_id)` and expires idle sessions after 30 minutes. Slots are `group`, `channel`, `start`, `end`. A follow-up with missing slots inherits them from the most recent entry (Requirement 8.2). Nothing is written to Firestore.
+`SessionMemory` stores up to 5 `(question, slots, answer)` entries per `(email, session_id)` and expires idle sessions after 30 minutes. Slots are `group`, `channel`, `start`, `end`. A follow-up with missing slots inherits them from the most recent entry (Requirement 8.2). Nothing is written to DynamoDB.
 
 ### Observability layer
 
-`Trace` holds: `trace_id`, user email, question, plan, tool calls with result summaries, model calls with token counts, final answer, outcome, latency. `TraceWriter` emits one JSON line per question to stdout, which Cloud Run forwards to Cloud Logging. Metrics for latency, tokens, tool calls, iterations and outcome are fields on that record, and can be turned into log-based metrics (Requirement 9.4). A secret scrubber removes the values of configured secret environment variables before writing (Requirement 9.5).
+`Trace` holds: `trace_id`, user email, question, plan, tool calls with result summaries, model calls with token counts, final answer, outcome, latency. `TraceWriter` emits one JSON line per question to stdout, which the CloudWatch Observability add-on forwards to CloudWatch Logs. Metrics for latency, tokens, tool calls, iterations and outcome are fields on that record, and can be turned into CloudWatch metric filters (Requirement 9.4). A secret scrubber removes the values of configured secret environment variables before writing (Requirement 9.5).
 
 ### Agent loop behavior
 
@@ -145,6 +164,76 @@ Semantics follow the dashboard: averages skip dates with no document, and a coun
 | Repeat detection | A tool call with the same name and arguments as an earlier call in the same question is not executed again. The earlier result is returned with a note, and a second repeat ends the loop (Requirement 5.3) |
 | Retry | Tool timeouts and transient model errors retry up to 2 times with exponential backoff (Requirement 5.5) |
 | Failure | After retries, return 503 with `trace_id` and no answer text (Requirement 5.6) |
+
+## Platform Components
+
+### Auth (`app/auth.py`)
+
+`current_user(request)` keeps its signature and return value `{email, admin}`.
+
+1. If `DEV_USER` is set, use it (Requirement 12.8).
+2. Otherwise read `x-amzn-oidc-data`. The token is an ES256 JWT. Read its header `kid` and `signer`, fetch the public key from `https://public-keys.auth.elb.<region>.amazonaws.com/<kid>` (cached in process), verify the signature and `exp`, and require `signer` to equal the configured `ALB_ARN` (Requirements 12.3, 12.4).
+3. Take the `email` claim, lowercase it, and require it in the Access_List: an exact match in `ACCESS_EMAILS`, or a domain in `ACCESS_DOMAINS` (Requirement 12.5).
+4. `admin` is true when the email is in `ADMIN_EMAILS` (Requirement 12.6).
+
+The key fetch uses the `PyJWT` and `cryptography` packages. A failed key fetch returns 401, not an unverified identity. The ALB also forwards `x-amzn-oidc-accesstoken` and `x-amzn-oidc-identity`, which the app ignores.
+
+### Store (`app/store.py`)
+
+`DynamoStore(table_name)` implements the existing three methods (`all`, `set_many`, `delete_many`) using `boto3`:
+
+- `all()` pages through `Scan` using `LastEvaluatedKey` until exhausted (Requirement 13.4).
+- `set_many` and `delete_many` use `batch_writer`, which batches in groups of 25 and retries unprocessed items.
+- Item shape is identical to the Firestore document, with `id` as the partition key. `count` is stored as a number and returned as `int`.
+
+`get_store()` selects `FileStore` when `LOCAL_DATA_FILE` is set, `DynamoStore` when `COUNTS_TABLE` is set (Requirement 13.5). Firestore support is removed from the runtime image after cut-over.
+
+### Bedrock client (`app/assistant/model.py`)
+
+`BedrockModelClient` uses the `bedrock-runtime` Converse API with `toolConfig` for the four tools, `inferenceConfig` for max tokens, and the usage block for token counts. It uses the default credential chain, which on EKS resolves to the Pod_Role.
+
+### Migration tool (`scripts/migrate_to_dynamo.py`)
+
+Reads `seed/counts.csv` or a CSV exported from Firestore with the same columns. Validates each row against `config.json` (date, group, channel, non-negative integer count), writes valid rows with `doc_id`, and prints read, written and rejected counts. It uses the same `DynamoStore` and never deletes. A small companion `scripts/export_firestore.py` writes the CSV from Firestore using the existing store code, so counts entered after the seed load are not lost.
+
+### Kubernetes manifests (`deploy/aws/`)
+
+```
+deploy/aws/
+  cluster.yaml        # eksctl ClusterConfig: managed node group, add-ons, Pod Identity association
+  namespace.yaml
+  serviceaccount.yaml # jhb-attendance
+  configmap.yaml      # non-secret settings
+  deployment.yaml     # 2 replicas, zone spread, probes, securityContext, resources
+  service.yaml        # ClusterIP
+  ingress.yaml        # ALB annotations: cert, redirect, authenticate-cognito, stickiness, health check
+  pdb.yaml            # PodDisruptionBudget, maxUnavailable 1
+  iam/pod-role-policy.json
+```
+
+Deployment settings: `runAsNonRoot`, `runAsUser: 10001`, `readOnlyRootFilesystem: true`, `allowPrivilegeEscalation: false`, dropped capabilities, `topologySpreadConstraints` over `topology.kubernetes.io/zone`, requests and limits for CPU and memory, readiness and liveness probes on `/healthz` (Requirement 15.3, 15.4). The image listens on `PORT` (default 8080). The Cognito app client secret is read by the ALB from the Ingress annotation configuration, not by the app, and is not stored in the repository.
+
+### Deploy scripts (`scripts/aws/`)
+
+| Script | Does |
+|---|---|
+| `00-setup.sh` | Create ECR repository, DynamoDB table, ACM certificate request, Cognito user pool, domain, Google identity provider and app client |
+| `01-cluster.sh` | `eksctl create cluster`, install the AWS Load Balancer Controller, create the Pod_Role and Pod Identity association |
+| `02-deploy.sh` | Build `linux/amd64` image, push to ECR, apply manifests, wait for rollout |
+| `03-seed.sh` | Run the Migration_Tool on `seed/counts.csv` and print the counts |
+| `04-check.sh` | Print the deployment check list results: pods ready, Ingress address, 401 without sign-in, table item count |
+
+Scripts share `_common.sh`, read `scripts/aws/config.env` (not committed) and stop with the failing command and output after two failures (Requirement 15.7). They never create a public, unauthenticated listener and delete only resources they created (Requirement 15.8). Because `eksctl`, ALB controller and Cognito flags change between versions, each script's flags are checked against current documentation when written.
+
+### Platform settings
+
+| Variable | Meaning |
+|---|---|
+| `AWS_REGION` | AWS Region, default `us-east-1` (assumption: confirm with the owner) |
+| `COUNTS_TABLE` | DynamoDB table name, default `counts` |
+| `ALB_ARN` | ARN of the Load_Balancer, used to check the token signer |
+| `ADMIN_EMAILS` | As today |
+| `ACCESS_EMAILS`, `ACCESS_DOMAINS` | Access_List (comma-separated) |
 
 ## Data Models
 
@@ -175,12 +264,12 @@ Settings (environment variables, with defaults documented in the dashboard `docs
 | Variable | Default |
 |---|---|
 | `ASSISTANT_ENABLED` | `false` |
-| `ASSISTANT_MODEL` | set at implementation time after checking the current Gemini model list |
+| `ASSISTANT_MODEL` | set at implementation time to a Bedrock model id (or inference profile) that is enabled in the account and region |
 | `ASSISTANT_MAX_ITERATIONS` | `5` |
 | `ASSISTANT_MAX_TOKENS` / `ASSISTANT_TIMEOUT_SECONDS` | `20000` / `30` |
 | `ASSISTANT_RATE_PER_HOUR` | `20` |
 
-Existing Firestore data and `seed/counts.csv` are not modified (Requirement 10.4).
+`seed/counts.csv` is not modified (Requirement 10.4). Platform variables are listed under Platform Components.
 
 ## Error Handling
 
@@ -205,7 +294,8 @@ Existing Firestore data and `seed/counts.csv` are not modified (Requirement 10.4
 - **Integration tests** run the FastAPI `TestClient` with a `FileStore` and `ScriptedModelClient`, with no network access.
 - **Smoke checks**: the evaluation file has at least 25 questions covering ambiguous, out-of-scope, injection and no-data categories, and the eval runner exits non-zero below its threshold (Requirement 11).
 - **Evaluation harness** (`evals/run_eval.py`) runs against a real model on demand, not in CI. It compares figures in answers to values computed directly from `seed/counts.csv`.
-- **Not covered by automated tests**: IAP-only reachability, service-account auth to Vertex AI, and container fit are checked in the deployment check list in the dashboard docs.
+- **Platform tests**: `DynamoStore` runs against `moto` (an AWS mock) in unit tests. The ALB token verifier runs against locally generated ES256 key pairs. Manifests are checked with `kubectl apply --dry-run=client` and `kubeconform` in CI.
+- **Not covered by automated tests**: Cognito and Google federation, ALB redirects and stickiness, Pod Identity access to DynamoDB and Bedrock, and node and zone spread are checked in a deployment check list in the dashboard docs, run once against the live cluster.
 
 Requirements 2.1 (model-driven extraction) and the model-written wording of answers are non-deterministic and are measured by the evaluation harness, not by property tests.
 
@@ -332,3 +422,27 @@ Requirements 2.1 (model-driven extraction) and the model-written wording of answ
 *For any* processed question, exactly one Trace is written. It contains every required field, and serializing it to JSON and parsing it back yields an equal Trace.
 
 **Validates: Requirements 9.1, 9.2**
+
+### Property 21: Identity token verification
+
+*For any* token, the Dashboard accepts it if and only if its signature verifies against the signing key, it has not expired, its signer equals the configured `ALB_ARN`, and it carries an email claim. Every other token produces HTTP 401.
+
+**Validates: Requirements 12.3, 12.4**
+
+### Property 22: Access list and admin role
+
+*For any* verified email, the Dashboard returns 403 if and only if the email is in neither `ACCESS_EMAILS` nor under an `ACCESS_DOMAINS` entry. For allowed emails, `admin` is true if and only if the email is in `ADMIN_EMAILS`. Matching ignores letter case.
+
+**Validates: Requirements 12.5, 12.6**
+
+### Property 23: DynamoDB store matches the file store
+
+*For any* sequence of `set_many` and `delete_many` operations, `DynamoStore.all()` returns the same set of items as `FileStore.all()` after the same operations, including tables larger than one scan page.
+
+**Validates: Requirements 13.1, 13.2, 13.3, 13.4**
+
+### Property 24: Migration is idempotent and non-destructive
+
+*For any* input rows, running the Migration_Tool once writes one item per distinct valid `id` and rejects every invalid row. Running it a second time leaves the table unchanged, and the tool removes no item that was already present.
+
+**Validates: Requirements 14.1, 14.2, 14.4, 14.5**

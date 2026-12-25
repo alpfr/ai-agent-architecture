@@ -2,18 +2,29 @@
 
 ## Introduction
 
-This feature adds an ask-the-data assistant to the JHB attendance dashboard (the repository at `/Users/alpfr/Downloads/scripts/jhb-attendance-dashboard`). Executives and admins type a question in plain language, such as "How did JHB Sunday attendance trend in Q3?", and the assistant answers with numbers computed from the stored counts.
+This feature moves the JHB attendance dashboard (the repository at `/Users/alpfr/Downloads/scripts/jhb-attendance-dashboard`) from Google Cloud to AWS on Amazon EKS, and adds an ask-the-data assistant to it. The dashboard currently runs on Cloud Run with Firestore, Identity-Aware Proxy and Vertex AI. After this feature it runs as a container on EKS behind an Application Load Balancer, keeps its counts in DynamoDB, signs users in through Amazon Cognito, and calls Amazon Bedrock for the model.
 
-The assistant is built with the architecture described in this repository (`docs/architecture.md`): a Perceive, Reason, Plan, Act, Observe, Respond loop wrapped by the Safety, Memory and Observability layers. The assistant is read-only. It never writes, edits or deletes counts. It runs inside the existing FastAPI app on Cloud Run, behind Identity-Aware Proxy, and reads the existing Firestore `counts` collection.
+Executives and admins type a question in plain language, such as "How did JHB Sunday attendance trend in Q3?", and the assistant answers with numbers computed from the stored counts.
+
+The assistant is built with the architecture described in this repository (`docs/architecture.md`): a Perceive, Reason, Plan, Act, Observe, Respond loop wrapped by the Safety, Memory and Observability layers. The assistant is read-only. It never writes, edits or deletes counts. It runs inside the FastAPI app on EKS, behind the same sign-in as the rest of the Dashboard, and reads the `counts` table.
 
 ## Glossary
 
-- **Dashboard**: The existing JHB attendance web app (FastAPI backend plus static page) deployed on Cloud Run.
+- **Dashboard**: The JHB attendance web app (FastAPI backend plus static page), deployed as a container on EKS.
+- **Cluster**: The Amazon EKS cluster that runs the Dashboard.
+- **Load_Balancer**: The AWS Application Load Balancer, created by the AWS Load Balancer Controller from a Kubernetes Ingress, that terminates HTTPS and authenticates users.
+- **User_Pool**: The Amazon Cognito user pool the Load_Balancer uses to sign users in, with Google Workspace as a federated identity provider.
+- **Identity_Header**: The signed `x-amzn-oidc-data` token that the Load_Balancer adds to each authenticated request.
+- **Access_List**: The set of email addresses and domains allowed to open the Dashboard, set by `ACCESS_EMAILS` and `ACCESS_DOMAINS`.
+- **Counts_Table**: The DynamoDB table `counts` that holds one item per Count, keyed by `id`.
+- **Pod_Role**: The IAM role assumed by the Dashboard pods through EKS Pod Identity, with no static AWS keys.
+- **Migration_Tool**: The script that loads Counts from a Firestore export or `seed/counts.csv` into the Counts_Table.
+- **Deploy_Scripts**: The numbered shell scripts and Kubernetes manifests that create and update the AWS resources.
 - **Assistant**: The new agent feature that answers natural-language questions about attendance counts.
 - **Agent_Loop**: The Assistant's Perceive, Reason, Plan, Act, Observe, Respond cycle.
 - **Harness**: The code around the language model that validates input, builds prompts, runs tools, enforces limits and formats output.
-- **Model_Provider**: The hosted language model service the Harness calls. It is selected by configuration.
-- **Count**: One Firestore document in the `counts` collection with fields `date`, `kind`, `group`, `channel` and `count`, plus `by` and `at`.
+- **Model_Provider**: The hosted language model service the Harness calls. It is Amazon Bedrock, selected by configuration.
+- **Count**: One item in the Counts_Table (previously one Firestore document) with fields `date`, `kind`, `group`, `channel` and `count`, plus `by` and `at`.
 - **Group**: A service or program identified by key in `app/config.json`, such as `jhb`, `bible` or `40-days-2026`.
 - **Channel**: Where people were counted, such as `youtube`, `zoom` or `inperson`.
 - **Query_Tool**: A read-only function the Assistant may call to retrieve or aggregate Counts.
@@ -39,7 +50,7 @@ The assistant is built with the architecture described in this repository (`docs
 2. WHEN a signed-in user submits a question, THE Assistant SHALL return an answer in the same response cycle as a single JSON object containing `answer`, `sources` and `trace_id`.
 3. WHEN the Assistant returns an answer, THE Dashboard SHALL render the answer text using `textContent` and not as HTML.
 4. IF the submitted question is empty or longer than 500 characters, THEN THE Assistant SHALL reject the question with HTTP 422 and a message stating the allowed length.
-5. THE Assistant SHALL be reachable only through the same Identity-Aware Proxy sign-in that protects the Dashboard.
+5. THE Assistant SHALL be reachable only through the Load_Balancer sign-in that protects the Dashboard.
 
 ### Requirement 2: Perceive the question
 
@@ -75,7 +86,7 @@ The assistant is built with the architecture described in this repository (`docs
 3. WHEN the model requests a tool call, THE Harness SHALL validate the arguments against the tool's schema before executing it.
 4. IF a requested tool is not in the Tool_Registry or its arguments fail validation, THEN THE Harness SHALL refuse the call and return the validation error to the model.
 5. THE Query_Tools SHALL exclude the `by` and `at` fields from every result.
-6. THE Assistant SHALL use the Dashboard's existing 30-second Counts cache so that one question causes at most one Firestore read of the collection.
+6. THE Assistant SHALL use the Dashboard's existing 30-second Counts cache so that one question causes at most one read of the Counts_Table.
 7. THE Assistant SHALL skip dates that have no Count document when computing averages, and SHALL treat a Count of 0 as a taken count.
 
 ### Requirement 5: Observe and terminate
@@ -137,7 +148,7 @@ The assistant is built with the architecture described in this repository (`docs
 #### Acceptance Criteria
 
 1. WHEN a question is processed, THE Harness SHALL write one Trace containing user email, question, plan, each tool call and result summary, each model call with token counts, final answer, outcome and latency.
-2. THE Harness SHALL write Traces to Cloud Logging as structured JSON.
+2. THE Harness SHALL write Traces to standard output as structured JSON, which the Cluster forwards to Amazon CloudWatch Logs.
 3. THE Harness SHALL return the Trace's `trace_id` in every response, including errors.
 4. THE Harness SHALL emit per-question metrics for latency, tokens used, tool calls, iterations and outcome.
 5. THE Harness SHALL NOT write credentials or the Model_Provider API key to a Trace.
@@ -148,10 +159,10 @@ The assistant is built with the architecture described in this repository (`docs
 
 #### Acceptance Criteria
 
-1. THE Assistant SHALL run inside the existing Dashboard container and Cloud Run service.
+1. THE Assistant SHALL run inside the Dashboard container and Deployment on the Cluster.
 2. THE Model_Provider, model name, Iteration_Limit, Request_Budget, rate limit and Kill_Switch SHALL be set by environment variables with documented defaults.
-3. THE Assistant SHALL call the Model_Provider using the Cloud Run service account and SHALL NOT require an API key stored in the repository or container image.
-4. THE Assistant SHALL NOT change the Count data, `seed/counts.csv`, or the existing API behavior of `/api/counts`, `/api/config` and `/api/me`.
+3. THE Assistant SHALL call the Model_Provider using the Pod_Role and SHALL NOT require an API key or static AWS credential stored in the repository, container image or Kubernetes Secret.
+4. THE Assistant SHALL NOT change the Count data, `seed/counts.csv`, or the API behavior of `/api/counts`, `/api/config` and `/api/me` that existed before the migration.
 5. THE Assistant SHALL be covered by automated tests that run with the Model_Provider replaced by a stub, so that `pytest` passes with no network access.
 6. THE repository documentation SHALL describe how to enable, configure and disable the Assistant.
 
@@ -165,3 +176,61 @@ The assistant is built with the architecture described in this repository (`docs
 2. WHEN the evaluation runs, THE evaluation harness SHALL report the share of answers whose figures match the expected figures.
 3. THE evaluation set SHALL include questions that are ambiguous, out of scope, injection attempts and about periods with no data.
 4. IF the figure-match rate falls below a configured threshold, THEN THE evaluation harness SHALL exit with a non-zero status.
+
+### Requirement 12: Sign-in and access on AWS
+
+**User Story:** As the church administrator, I want only approved people to open the Dashboard, using the Google accounts they already have, so that access control stays as it is today.
+
+#### Acceptance Criteria
+
+1. THE Load_Balancer SHALL redirect any request without a valid session to the User_Pool sign-in before forwarding it to the Dashboard.
+2. THE User_Pool SHALL use Google Workspace as a federated identity provider so that existing `@jesushousebaltimore.org` and `@alpfr.com` accounts can sign in.
+3. WHEN a request arrives, THE Dashboard SHALL verify the signature, expiry and signer of the Identity_Header before trusting its email claim.
+4. IF the Identity_Header is missing, malformed, expired or signed by a different Load_Balancer, THEN THE Dashboard SHALL respond with HTTP 401.
+5. IF the verified email is not in the Access_List, THEN THE Dashboard SHALL respond with HTTP 403.
+6. WHEN the verified email is in `ADMIN_EMAILS`, THE Dashboard SHALL treat the user as an Admin on every request.
+7. THE Cluster SHALL accept traffic to the Dashboard pods only from the Load_Balancer security group.
+8. WHERE `DEV_USER` is set, THE Dashboard SHALL use it as the signed-in address and SHALL NOT read the Identity_Header.
+
+### Requirement 13: Data store on DynamoDB
+
+**User Story:** As the church administrator, I want the counts kept in DynamoDB with the same meaning as before, so that every report gives the same numbers after the move.
+
+#### Acceptance Criteria
+
+1. THE Dashboard SHALL store each Count as one Counts_Table item whose `id` is `<date>~<group>~<channel>`.
+2. WHEN a Count is saved for an existing `id`, THE Dashboard SHALL replace the earlier item and SHALL NOT create a duplicate.
+3. WHEN a save request contains an empty value for a channel, THE Dashboard SHALL delete that item.
+4. THE Dashboard SHALL read all Counts from the Counts_Table across paginated results.
+5. THE Dashboard SHALL keep the existing `FileStore` for local runs and tests, and SHALL select the store by environment variable.
+6. THE Counts_Table SHALL use on-demand capacity, point-in-time recovery and encryption at rest.
+7. THE Pod_Role SHALL allow only read, write and delete actions on the Counts_Table and invoke on the configured Bedrock model.
+
+### Requirement 14: Data migration
+
+**User Story:** As the church administrator, I want every existing count carried over exactly, so that nothing is lost or doubled.
+
+#### Acceptance Criteria
+
+1. WHEN the Migration_Tool runs against `seed/counts.csv` or a Firestore export, THE Migration_Tool SHALL write one item per distinct `id`.
+2. WHEN the Migration_Tool runs a second time on the same input, THE Counts_Table SHALL contain the same items as after the first run.
+3. WHEN the Migration_Tool finishes, THE Migration_Tool SHALL print the number of items read, written and rejected.
+4. IF a row has an invalid date, an unknown group or channel, or a negative count, THEN THE Migration_Tool SHALL reject that row, report it and continue.
+5. THE Migration_Tool SHALL NOT delete any item from the Counts_Table.
+6. WHEN loading `seed/counts.csv`, THE Migration_Tool SHALL report 834 items written for the 2026 seed data.
+
+### Requirement 15: Cluster deployment and operations
+
+**User Story:** As the church administrator, I want a repeatable, reviewable way to create and update the AWS setup, so that the owner can run it without special knowledge.
+
+#### Acceptance Criteria
+
+1. THE Deploy_Scripts SHALL create the Cluster, the Counts_Table, the User_Pool, the container registry repository and the Pod_Role from a filled-in `scripts/config.env`, in numbered order like the existing scripts.
+2. THE Deploy_Scripts SHALL build the container image for `linux/amd64` and push it to Amazon ECR.
+3. THE Dashboard Deployment SHALL run with a non-root user, a read-only root file system, resource requests and limits, and liveness and readiness probes on `/healthz`.
+4. THE Dashboard Deployment SHALL run at least 2 replicas spread across availability zones, with a PodDisruptionBudget allowing one pod to be unavailable.
+5. THE Load_Balancer target group SHALL use cookie stickiness so that a user's follow-up questions reach the pod that holds their Session memory.
+6. THE Load_Balancer SHALL serve only HTTPS, using an AWS Certificate Manager certificate, and SHALL redirect HTTP to HTTPS.
+7. IF a Deploy_Scripts command fails twice, THEN THE Deploy_Scripts SHALL stop and print the command and its output.
+8. THE Deploy_Scripts SHALL NOT make the Dashboard reachable without sign-in, and SHALL NOT delete resources that they did not create.
+9. THE repository documentation SHALL describe the monthly cost drivers, including the EKS control plane, nodes and Load_Balancer, and SHALL tell the owner to confirm them against current AWS pricing.
