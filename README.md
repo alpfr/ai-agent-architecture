@@ -4,6 +4,8 @@ A practical guideline for using large language models (LLMs) with AI agents: how
 
 **New here?** Start with [Using LLMs in Agents](docs/llm-guidelines.md) for the core guidelines, or the [Quick Reference](docs/quick-reference.md) for the architecture.
 
+**Learning or teaching?** The [student course](training/README.md) has eight lessons, self-checking exercises, free tutorials, and a career guide.
+
 ## Architecture Diagram
 
 ![Diagram of the AI agent loop: Perceive, Reason, Plan, Act, Observe, Respond. A shortcut leads from Reason straight to Respond for simple tasks, and a path leads from Observe back to Reason when the goal is not met. Safety, Memory, and Observability layers span every step.](diagrams/ai-agent-architecture.png)
@@ -59,6 +61,7 @@ graph TD
 | [Architecture Guide](docs/architecture.md) | When to use an agent, and a full breakdown of every layer and step |
 | [Harness Engineering](docs/harness-engineering.md) | The code and infrastructure around the model: tool design, context, caching, recovery, checklist |
 | [Example agent](examples/README.md) | Runnable minimal harness with tests (standard library only) |
+| [Student Course](training/README.md) | Guidelines, lessons, exercises, free tutorials, career guide, and teacher notes |
 | [Evaluation and Testing](docs/evaluation.md) | How to measure whether an agent works |
 | [Security Threat Model](docs/security.md) | Prompt injection, excessive agency, exfiltration, tampered models, MCP and multi-agent risks, OWASP mapping, and controls |
 | [Guardrails](docs/guardrails.md) | Which checks and limits to use, where they go, and how to test them |
@@ -119,6 +122,14 @@ ai-agent-architecture/
 │   ├── minimal_agent.py              # Runnable harness (standard library only)
 │   ├── test_minimal_agent.py
 │   └── README.md
+├── training/                         # Student course: lessons, exercises, tutorials, careers
+│   ├── README.md
+│   ├── student-guidelines.md
+│   ├── lessons.md
+│   ├── free-tutorials.md
+│   ├── careers.md
+│   ├── teacher-guide.md              # Contains answers
+│   └── exercises/                    # starter.py, check.py, solutions.py
 └── scripts/
     └── generate_diagram.py           # Regenerates the PNG (requires Pillow)
 ```
