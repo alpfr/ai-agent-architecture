@@ -18,6 +18,8 @@
 - [Anti-Patterns](#anti-patterns)
 
 > 📖 **Looking for real-world applications and model recommendations?** See [Use Cases & Model Selection](use-cases.md).
+>
+> 🔩 **Want to understand the engineering that wraps the model?** See [Harness Engineering](harness-engineering.md).
 
 ---
 
