@@ -1,5 +1,9 @@
 # AI Agent Architecture — Use Cases, Applications & Model Selection
 
+> **Note on model information.** Model names, versions, prices, context windows, and availability change frequently. Treat the model tables here as starting points and confirm current details in each provider's documentation before choosing. Fit ratings are general guidance, not benchmark results. Evaluate candidates on your own tasks.
+
+> For the engineering that surrounds the model in each of these use cases, see [Harness Engineering](harness-engineering.md).
+
 ## Table of Contents
 
 - [Use Cases by Domain](#use-cases-by-domain)
@@ -203,7 +207,7 @@ Respond:   Table with top 5 products + a bar chart visualization
 **Suggested Models:**
 | Model | Fit | Why |
 |---|---|---|
-| Med-PaLM 2 / Gemini | ⭐ Primary | Purpose-built for medical reasoning and safety |
+| Med-PaLM 2 / Gemini | ⭐ Primary | Medical-domain research models. Access is restricted, so confirm availability first |
 | GPT-4o (with medical prompting) | Good | Strong medical knowledge, requires careful guardrails |
 | Llama 3.1 (fine-tuned) | Good | Self-hosted for HIPAA compliance, fine-tunable on medical data |
 | BioMistral | Niche | Open-source, biomedical domain-specific |
@@ -227,7 +231,7 @@ Respond:   Table with top 5 products + a bar chart visualization
 |---|---|---|
 | Claude Opus | ⭐ Primary | Nuanced reasoning for financial analysis, long document understanding |
 | GPT-4o | ⭐ Primary | Strong numerical reasoning, reliable structured output |
-| Bloomberg GPT (domain) | Niche | Purpose-built for financial NLP tasks |
+| Bloomberg GPT (domain) | Niche | Financial-domain model. Not generally available, so confirm access first |
 | Llama 3.1 70B (fine-tuned) | Good | Self-hosted for proprietary trading data |
 
 > ⚠️ **Financial agents should never execute trades without human approval. Always include a human gate for irreversible financial actions.**
@@ -384,6 +388,7 @@ graph LR
 **Model:** Claude Sonnet or GPT-4o
 **Tools:** 2-5 focused tools (e.g., database query, API call, file read)
 **Memory:** Conversation history only
+**Harness maturity:** L1 (basic agent)
 **Complexity:** Low — ship in days
 
 ---
@@ -429,6 +434,7 @@ graph TD
 **Models:** Flash (router/evaluator) + Opus (planner) + Sonnet (responder)
 **Tools:** 5-15 tools via MCP or function calling
 **Memory:** Vector store + session history + user preferences
+**Harness maturity:** L2 to L3 (production, multi-model)
 **Complexity:** Medium — weeks to production
 
 ---
@@ -483,4 +489,5 @@ graph TD
 **Models:** Mix of frontier, mid-tier, and specialized models per agent
 **Tools:** 20+ tools across agents, MCP servers, custom integrations
 **Memory:** Shared vector DB + graph DB + per-agent working memory
+**Harness maturity:** L4 (multi-agent system)
 **Complexity:** High — months to build, requires dedicated infrastructure

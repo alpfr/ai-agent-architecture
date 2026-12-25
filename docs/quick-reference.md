@@ -62,6 +62,37 @@ Repeated failure    → Change strategy entirely
 Unknown error       → Log, return partial result, notify
 ```
 
+## Model vs Harness
+
+| | Model | Harness |
+|---|---|---|
+| Role | Reasons and generates | Orchestrates, connects, constrains, observes |
+| You build it? | No, you call it | Yes |
+| Examples | Claude, GPT, Gemini, Llama | Loop control, tool registry, memory, guardrails, retries, routing, tracing |
+
+Full detail: [Harness Engineering](harness-engineering.md).
+
+## Harness Maturity
+
+| Level | Name | Typical traits |
+|---|---|---|
+| L0 | Script | One LLM call, no loop |
+| L1 | Basic agent | Simple loop, 1-3 tools, session memory |
+| L2 | Production agent | Retries, safety filters, tracing |
+| L3 | Multi-model agent | Model routing, context management, cost controls |
+| L4 | Multi-agent system | Delegation, shared memory |
+| L5 | Autonomous platform | Continuous evaluation, self-healing, human oversight |
+
+## Model Tier by Task
+
+| Task complexity | Tier | Examples (verify current names) |
+|---|---|---|
+| Simple: routing, classification, extraction | Small and fast | Claude Haiku, GPT-4o mini, Gemini Flash |
+| Medium: Q&A, summarization, single-tool use | Balanced | Claude Sonnet, GPT-4o, Llama 70B |
+| Complex: multi-step planning, multi-tool | Frontier | Claude Opus, o-series, Gemini Pro |
+
+Model names, prices, and context windows change often. Check each provider's documentation. See [Use Cases & Model Selection](use-cases.md).
+
 ## Anti-Patterns to Avoid
 
 | Don't | Do Instead |

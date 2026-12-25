@@ -6,7 +6,7 @@ import os
 
 # --- Configuration ---
 WIDTH = 2400
-HEIGHT = 2000
+HEIGHT = 1400
 BG_COLOR = "#0d1117"
 CARD_RADIUS = 18
 
@@ -164,9 +164,9 @@ def main():
 
     # Three layer cards
     layer_cards = [
-        ("🛡️  Safety & Guardrails", COLORS["safety"], "Auth • Input/Output filtering • Rate limits • Human gates • Grounding"),
-        ("🧠  Memory System", COLORS["memory"], "Working memory • Short-term • Long-term (vector/DB) • Episodic"),
-        ("📊  Observability & Control", COLORS["observe_layer"], "Tracing • Metrics • Error detection • Alerting • Kill switch • Audit"),
+        ("Safety & Guardrails", COLORS["safety"], "Auth • Input/Output filtering • Rate limits • Human gates • Grounding"),
+        ("Memory System", COLORS["memory"], "Working memory • Short-term • Long-term (vector/DB) • Episodic"),
+        ("Observability & Control", COLORS["observe_layer"], "Tracing • Metrics • Error detection • Alerting • Kill switch • Audit"),
     ]
     card_w = 700
     card_h = 75
@@ -202,7 +202,6 @@ def main():
     steps = [
         {
             "title": "1. PERCEIVE",
-            "icon": "📥",
             "subtitle": "Turn raw input into meaning",
             "items": [
                 "Receive input (text, voice, API, event)",
@@ -214,7 +213,6 @@ def main():
         },
         {
             "title": "2. REASON",
-            "icon": "⚙️",
             "subtitle": "The brain — decide what to do",
             "items": [
                 "Evaluate request against context",
@@ -226,7 +224,6 @@ def main():
         },
         {
             "title": "3. PLAN",
-            "icon": "📋",
             "subtitle": "Break complex goals into steps",
             "items": [
                 "Decompose task into subtasks",
@@ -238,7 +235,6 @@ def main():
         },
         {
             "title": "4. ACT",
-            "icon": "🔧",
             "subtitle": "Do real work in the world",
             "items": [
                 "Call tools — APIs, DBs, code exec",
@@ -250,7 +246,6 @@ def main():
         },
         {
             "title": "5. OBSERVE",
-            "icon": "🔍",
             "subtitle": "Close the feedback loop",
             "items": [
                 "Evaluate: did the action succeed?",
@@ -262,7 +257,6 @@ def main():
         },
         {
             "title": "6. RESPOND",
-            "icon": "📤",
             "subtitle": "Deliver the final result",
             "items": [
                 "Format output for user & channel",
@@ -307,7 +301,7 @@ def main():
         draw.rectangle((x, y + 35, x + step_w, y + 50), fill=hex_to_rgb(COLORS["header_bg"]))
 
         # Title
-        title_text = f"{step['icon']}  {step['title']}"
+        title_text = step['title']
         draw.text((x + 20, y + 12), title_text, font=font_heading, fill=hex_to_rgb(COLORS["text"]))
 
         # Subtitle
@@ -346,95 +340,48 @@ def main():
         ey = step_positions[i + 1][1] + step_h // 2
         draw_arrow(draw, (sx - 5, sy), (ex + 5, ey), arrow_color, width=3)
 
-    # === LOOP-BACK ARROW (Observe → Reason) ===
-    # From left side of Observe (step 5, middle of row2) going up to left side of Reason (step 2, middle of row1)
-    obs_x = step_positions[4][0]  # Observe is at position 4
-    obs_y = step_positions[4][1] + step_h // 2
-    reason_x = step_positions[1][0]  # Reason is at position 1
-    reason_y = step_positions[1][1] + step_h
+    # === LOOP-BACK ARROW (Observe -> Reason), vertical through the row gap ===
+    loop_x = step_positions[1][0] + step_w // 2 + 120
+    reason_bottom = step_positions[1][1] + step_h
+    observe_top = step_positions[4][1]
+    draw_arrow(draw, (loop_x, observe_top - 4), (loop_x, reason_bottom + 4), loop_color, width=4, head_size=14)
+    draw.text((loop_x + 14, (reason_bottom + observe_top) // 2 - 12),
+              "Goal not met: loop back", font=font_loop, fill=loop_color)
 
-    # Draw the loop arrow: left from observe, up, then right into reason
-    loop_left_x = steps_start_x - 55
-    points = [
-        (obs_x - 5, obs_y),
-        (loop_left_x, obs_y),
-        (loop_left_x, reason_y - step_h // 2),
-        (reason_x - 5, reason_y - step_h // 2),
-    ]
+    # === GOAL MET ARROW (Observe -> Respond) label ===
+    obs_left = step_positions[4][0]
+    obs_mid_y = step_positions[4][1] + step_h // 2
+    gx = obs_left - step_gap_x // 2
+    text_center(draw, (gx, obs_mid_y - 52), "Goal", font_small, hex_to_rgb("#27ae60"))
+    text_center(draw, (gx, obs_mid_y - 30), "met", font_small, hex_to_rgb("#27ae60"))
 
-    draw.line([points[0], points[1]], fill=loop_color, width=3)
-    draw.line([points[1], points[2]], fill=loop_color, width=3)
-    draw.line([points[2], points[3]], fill=loop_color, width=3)
+    # === SHORTCUT: Reason -> Respond (simple task), elbow dashed line ===
+    green = hex_to_rgb("#27ae60")
+    sc_x = step_positions[1][0] + step_w // 2 - 120
+    sc_y0 = reason_bottom
+    sc_ymid = (reason_bottom + observe_top) // 2
+    resp_x = step_positions[5][0] + step_w // 2
+    resp_top = step_positions[5][1]
 
-    # Arrowhead pointing right into Reason
-    head_size = 14
-    end = points[3]
-    arrow_points = [
-        end,
-        (end[0] - head_size, end[1] - head_size * 0.5),
-        (end[0] - head_size, end[1] + head_size * 0.5),
-    ]
-    draw.polygon(arrow_points, fill=loop_color)
-
-    # Loop label
-    label_x = loop_left_x - 10
-    label_y = (obs_y + reason_y - step_h // 2) // 2
-
-    # Draw rotated text for the loop label
-    loop_label = "Goal not met? Loop back"
-    bbox = draw.textbbox((0, 0), loop_label, font=font_loop)
-    lw = bbox[2] - bbox[0]
-    lh = bbox[3] - bbox[1]
-    txt_img = Image.new("RGBA", (lw + 20, lh + 20), (0, 0, 0, 0))
-    txt_draw = ImageDraw.Draw(txt_img)
-    txt_draw.text((10, 10), loop_label, font=font_loop, fill=loop_color)
-    rotated = txt_img.rotate(90, expand=True, resample=Image.BICUBIC)
-    paste_x = label_x - rotated.width // 2
-    paste_y = label_y - rotated.height // 2
-    img.paste(rotated, (paste_x, paste_y), rotated)
-
-    # === SHORTCUT ARROW: Reason → Respond (simple task) ===
-    reason_right_x = step_positions[1][0] + step_w
-    reason_right_y = step_positions[1][1] + step_h
-    respond_x = step_positions[5][0] + step_w // 2
-    respond_top_y = step_positions[5][1]
-
-    # Dashed line from bottom of Reason down to top of Respond
-    shortcut_start = (step_positions[1][0] + step_w // 2, step_positions[1][1] + step_h)
-    shortcut_end = (step_positions[5][0] + step_w // 2, step_positions[5][1])
-
-    # Draw dashed line
-    dash_len = 12
-    gap_len = 8
-    sx2, sy2 = shortcut_start
-    ex2, ey2 = shortcut_end
-    total_len = ((ex2 - sx2) ** 2 + (ey2 - sy2) ** 2) ** 0.5
-    if total_len > 0:
-        dx2 = (ex2 - sx2) / total_len
-        dy2 = (ey2 - sy2) / total_len
+    def dashed(p0, p1, color, width=3, dash=12, gap=8):
+        x0, y0 = p0
+        x1, y1 = p1
+        total = ((x1 - x0) ** 2 + (y1 - y0) ** 2) ** 0.5
+        if total == 0:
+            return
+        ux, uy = (x1 - x0) / total, (y1 - y0) / total
         pos = 0
-        while pos < total_len:
-            seg_start = (sx2 + dx2 * pos, sy2 + dy2 * pos)
-            seg_end_pos = min(pos + dash_len, total_len)
-            seg_end = (sx2 + dx2 * seg_end_pos, sy2 + dy2 * seg_end_pos)
-            draw.line([seg_start, seg_end], fill=hex_to_rgb("#27ae60"), width=2)
-            pos += dash_len + gap_len
+        while pos < total:
+            e = min(pos + dash, total)
+            draw.line([(x0 + ux * pos, y0 + uy * pos), (x0 + ux * e, y0 + uy * e)], fill=color, width=width)
+            pos += dash + gap
 
-    # Arrowhead for shortcut
-    draw_arrow(
-        draw,
-        (ex2 - dx2 * 15, ey2 - dy2 * 15),
-        (ex2, ey2 - 3),
-        hex_to_rgb("#27ae60"),
-        width=2,
-        head_size=10,
-    )
+    dashed((sc_x, sc_y0), (sc_x, sc_ymid), green)
+    dashed((sc_x, sc_ymid), (resp_x, sc_ymid), green)
+    dashed((resp_x, sc_ymid), (resp_x, resp_top - 14), green)
+    draw_arrow(draw, (resp_x, resp_top - 20), (resp_x, resp_top - 4), green, width=3, head_size=12)
+    draw.text((resp_x + 14, sc_ymid - 30), "Simple task: skip to Respond", font=font_small, fill=green)
 
-    # Shortcut label
-    mid_sc_x = (sx2 + ex2) // 2 + 15
-    mid_sc_y = (sy2 + ey2) // 2
-    draw.text((mid_sc_x, mid_sc_y - 12), "Simple task →", font=font_small, fill=hex_to_rgb("#27ae60"))
-    draw.text((mid_sc_x, mid_sc_y + 8), "skip to Respond", font=font_small, fill=hex_to_rgb("#27ae60"))
 
     # === BOTTOM SECTION: Key Patterns ===
     patterns_y = steps_row2_y + step_h + 70
@@ -458,22 +405,22 @@ def main():
     # Pattern cards
     patterns = [
         {
-            "title": "🔄  ReAct Pattern",
+            "title": "ReAct Pattern",
             "color": "#2e86c1",
             "items": ["Thought → Action → Observation", "Most common agent loop", "Interleave reasoning + tools"],
         },
         {
-            "title": "👥  Multi-Agent",
+            "title": "Multi-Agent",
             "color": "#8e44ad",
             "items": ["Coordinator delegates subtasks", "Specialist agents in parallel", "Results aggregated & reviewed"],
         },
         {
-            "title": "🛑  Error Handling",
+            "title": "Error Handling",
             "color": "#e74c3c",
             "items": ["Retry with backoff (max 3)", "Fallback to alternative tools", "Escalate to human if stuck"],
         },
         {
-            "title": "🧠  Memory Strategy",
+            "title": "Memory Strategy",
             "color": "#0f3460",
             "items": ["Retrieve (don't stuff) context", "Summarize old conversations", "Learn from past outcomes"],
         },
@@ -522,7 +469,7 @@ def main():
     print(f"Generated: {png_path}")
 
     # Also save a smaller version for README embedding
-    small = img.resize((1200, 1000), Image.LANCZOS)
+    small = img.resize((1200, 700), Image.LANCZOS)
     small_path = os.path.join(output_dir, "ai-agent-architecture-small.png")
     small.save(small_path, "PNG", quality=90)
     print(f"Generated: {small_path}")

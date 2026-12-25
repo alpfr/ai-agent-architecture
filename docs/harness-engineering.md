@@ -51,7 +51,7 @@ The **harness** is everything you build around the model to make it function as 
 └──────────────────────────────────────────────────────────────┘
 ```
 
-**Key insight:** In a production agent, the model accounts for roughly 10–20% of the system. The harness is the other 80–90%. That's where most engineering effort, most bugs, and most operational complexity live.
+**Key insight:** In a production agent, most of the engineering effort goes into the harness rather than the model. As a rule of thumb (an estimate, not a measured figure), the model is a small fraction of the system and the harness is the large majority. That is where most bugs and operational complexity live.
 
 **Analogy:** The model is the engine. The harness is the car — chassis, steering, brakes, transmission, dashboard, and safety systems. You don't build the engine, but you build everything that makes it drivable.
 
@@ -60,7 +60,7 @@ The **harness** is everything you build around the model to make it function as 
 ## Harness vs Model — Where the Work Lives
 
 ```mermaid
-pie title Engineering Effort Distribution
+pie title Engineering Effort Distribution (illustrative rule of thumb, not measured)
     "Tool Integration & Act Layer" : 25
     "Memory & Context Management" : 20
     "Orchestration Loop & Control Flow" : 15

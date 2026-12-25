@@ -14,6 +14,7 @@
   - [Step 4: Act](#step-4-act)
   - [Step 5: Observe](#step-5-observe)
   - [Step 6: Respond](#step-6-respond)
+- [Harness Responsibilities by Step](#harness-responsibilities-by-step)
 - [Common Patterns](#common-patterns)
 - [Anti-Patterns](#anti-patterns)
 
@@ -269,6 +270,21 @@ graph TD
 - Summarize actions taken if relevant to the user
 - Run final safety checks on the output
 - Update long-term memory with outcomes and learnings
+
+---
+
+## Harness Responsibilities by Step
+
+The model does the reasoning in each step. The harness is the code that surrounds it. Details and code sketches are in [Harness Engineering](harness-engineering.md).
+
+| Step | What the model does | What the harness does |
+|---|---|---|
+| Perceive | Interprets intent and entities | Parses and validates input, adapts channels, triggers memory retrieval |
+| Reason | Thinks through the problem | Builds the prompt, picks the reasoning strategy and model, enforces token budgets |
+| Plan | Proposes subtasks | Builds the task graph, resolves dependencies, maps subtasks to tools |
+| Act | Chooses which tool to call | Registers tools, validates arguments, manages credentials, retries, timeouts, circuit breakers |
+| Observe | Judges whether the result looks right | Counts iterations, detects stuck loops, enforces budgets and termination, triggers re-planning |
+| Respond | Drafts the answer | Formats output, adapts to the channel, runs final safety checks, writes back to memory |
 
 ---
 

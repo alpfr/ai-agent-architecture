@@ -57,6 +57,46 @@ graph TD
 | [Detailed Flow Diagram](docs/flow-diagram.md) | Expanded Mermaid diagrams with substeps |
 | [Quick Reference Card](docs/quick-reference.md) | One-page cheat sheet |
 
+## Suggested Reading Order
+
+1. **This README**: the mental model and diagram.
+2. [Quick Reference](docs/quick-reference.md): one-page summary of the loop, layers, harness, and model tiers.
+3. [Architecture Guide](docs/architecture.md): each layer and step in detail.
+4. [Harness Engineering](docs/harness-engineering.md): the code and infrastructure around the model.
+5. [Use Cases & Model Selection](docs/use-cases.md): where agents are applied and which models fit.
+6. [Flow Diagrams](docs/flow-diagram.md): detailed Mermaid diagrams for reference.
+
+## Model vs Harness
+
+The model reasons and generates text. The **harness** is everything else: the orchestration loop, tool integration, memory management, safety filters, retries, routing, and observability. As a rule of thumb, most of the engineering effort in a production agent goes into the harness, not the model. See [Harness Engineering](docs/harness-engineering.md) for how each part maps to the loop.
+
+## Repository Layout
+
+```
+ai-agent-architecture/
+├── README.md
+├── LICENSE
+├── diagrams/
+│   ├── ai-agent-architecture.png         # Full-size diagram (2400x1400)
+│   └── ai-agent-architecture-small.png   # Compact version (1200x700)
+├── docs/
+│   ├── architecture.md
+│   ├── harness-engineering.md
+│   ├── use-cases.md
+│   ├── flow-diagram.md
+│   └── quick-reference.md
+└── scripts/
+    └── generate_diagram.py               # Regenerates the PNG (requires Pillow)
+```
+
+To regenerate the diagram:
+
+```bash
+python3 -m venv .venv && source .venv/bin/activate
+pip install Pillow
+python scripts/generate_diagram.py
+```
+
 ## Why This Structure?
 
 Most beginner explanations present agent architecture as a linear sequence of 10–15 steps. That's misleading. In practice:

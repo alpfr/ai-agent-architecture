@@ -212,3 +212,46 @@ flowchart TD
     style STRATEGY fill:#e94560,stroke:#e94560,color:#fff
     style OUTPUT fill:#27ae60,stroke:#27ae60,color:#fff
 ```
+
+## Model vs Harness Boundary
+
+```mermaid
+flowchart LR
+    subgraph HARNESS ["Harness (you build this)"]
+        IN["Input parsing<br/>and validation"] --> PROMPT["Prompt builder<br/>and model router"]
+        PROMPT --> MODEL
+        MODEL --> PARSE["Response parser"]
+        PARSE --> GATE["Tool call gate<br/>(permissions, approval)"]
+        GATE --> TOOLS["Tool execution<br/>(retry, timeout, circuit breaker)"]
+        TOOLS --> EVAL["Result evaluation<br/>and loop control"]
+        EVAL -->|"continue"| PROMPT
+        EVAL -->|"done"| OUT["Output filter<br/>and formatter"]
+    end
+
+    MODEL["Model<br/>(you call this)"]
+
+    style HARNESS fill:#0d1117,stroke:#30363d,color:#fff
+    style MODEL fill:#0f3460,stroke:#2e86c1,color:#fff
+```
+
+See [Harness Engineering](harness-engineering.md) for the components in each box.
+
+## Multi-Model Routing
+
+```mermaid
+flowchart TD
+    REQ["Incoming request"] --> ROUTER["Router<br/>(small, fast model)"]
+    ROUTER -->|"Simple"| SMALL["Small model"]
+    ROUTER -->|"Medium"| MID["Balanced model"]
+    ROUTER -->|"Complex"| BIG["Frontier model"]
+    SMALL --> CHECK["Result check<br/>(small model)"]
+    MID --> CHECK
+    BIG --> CHECK
+    CHECK -->|"Not done"| ROUTER
+    CHECK -->|"Done"| RESP["Respond"]
+
+    style ROUTER fill:#e94560,stroke:#e94560,color:#fff
+    style SMALL fill:#27ae60,stroke:#27ae60,color:#fff
+    style MID fill:#f39c12,stroke:#f39c12,color:#fff
+    style BIG fill:#e74c3c,stroke:#e74c3c,color:#fff
+```
