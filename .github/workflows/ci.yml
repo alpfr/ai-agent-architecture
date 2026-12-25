@@ -1,0 +1,48 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "0 6 * * 1" # weekly, to catch link rot
+
+permissions:
+  contents: read
+
+jobs:
+  example-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run example tests
+        run: python -m unittest discover -s examples -v
+      - name: Run offline demo
+        run: python examples/minimal_agent.py
+
+  mermaid:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Validate Mermaid diagrams
+        run: |
+          echo '{"args":["--no-sandbox"]}' > "$RUNNER_TEMP/puppeteer.json"
+          for f in $(grep -l '```mermaid' README.md docs/*.md); do
+            echo "Checking $f"
+            npx -y @mermaid-js/mermaid-cli -p "$RUNNER_TEMP/puppeteer.json" -i "$f" -o "$RUNNER_TEMP/$(basename "$f" .md)-out.md"
+          done
+
+  links:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: lycheeverse/lychee-action@v2
+        with:
+          args: --no-progress --max-retries 3 --accept 200,429 README.md docs/*.md examples/*.md
+          fail: true

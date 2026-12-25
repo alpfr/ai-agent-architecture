@@ -91,7 +91,7 @@ Full detail: [Harness Engineering](harness-engineering.md).
 | Medium: Q&A, summarization, single-tool use | Balanced | Claude Sonnet, GPT-4o, Llama 70B |
 | Complex: multi-step planning, multi-tool | Frontier | Claude Opus, o-series, Gemini Pro |
 
-Model names, prices, and context windows change often. Check each provider's documentation. See [Use Cases & Model Selection](use-cases.md).
+Model names, prices, and context windows change often. Check each provider's documentation. See [Model Selection](models.md) and [Use Cases](use-cases.md).
 
 ## Anti-Patterns to Avoid
 

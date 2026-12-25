@@ -18,9 +18,11 @@
 - [Common Patterns](#common-patterns)
 - [Anti-Patterns](#anti-patterns)
 
-> 📖 **Looking for real-world applications and model recommendations?** See [Use Cases & Model Selection](use-cases.md).
+> 📖 **Looking for real-world applications and model recommendations?** See [Use Cases](use-cases.md) and [Model Selection](models.md).
 >
 > 🔩 **Want to understand the engineering that wraps the model?** See [Harness Engineering](harness-engineering.md).
+>
+> ✅ **Testing and protecting an agent?** See [Evaluation](evaluation.md) and [Security](security.md).
 
 ---
 

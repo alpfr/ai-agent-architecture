@@ -468,11 +468,6 @@ def main():
     img.save(png_path, "PNG", quality=95)
     print(f"Generated: {png_path}")
 
-    # Also save a smaller version for README embedding
-    small = img.resize((1200, 700), Image.LANCZOS)
-    small_path = os.path.join(output_dir, "ai-agent-architecture-small.png")
-    small.save(small_path, "PNG", quality=90)
-    print(f"Generated: {small_path}")
 
 
 if __name__ == "__main__":

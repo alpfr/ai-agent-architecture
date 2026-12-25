@@ -641,3 +641,11 @@ A practical checklist for building a production-grade agent harness.
 - [ ] Auto-scaling based on load
 - [ ] Continuous evaluation pipeline
 - [ ] Self-healing (auto-restart, auto-fallback on degradation)
+
+---
+
+## Related
+
+- [Example agent](../examples/README.md): a runnable version of the core harness pieces
+- [Evaluation and Testing](evaluation.md): measuring whether the agent works
+- [Security Threat Model](security.md): threats and the harness controls that address them

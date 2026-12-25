@@ -4,7 +4,7 @@ A practical reference for understanding how AI agents work — structured around
 
 ## Architecture Diagram
 
-![AI Agent Architecture](diagrams/ai-agent-architecture.png)
+![Diagram of the AI agent loop: Perceive, Reason, Plan, Act, Observe, Respond. A shortcut leads from Reason straight to Respond for simple tasks, and a path leads from Observe back to Reason when the goal is not met. Safety, Memory, and Observability layers span every step.](diagrams/ai-agent-architecture.png)
 
 ## Core Mental Model
 
@@ -52,19 +52,25 @@ graph TD
 | Document | Description |
 |---|---|
 | [Architecture Guide](docs/architecture.md) | Full breakdown of every layer and step |
-| [Harness Engineering](docs/harness-engineering.md) | Building the 80% that wraps the model — patterns, components, checklist |
-| [Use Cases & Model Selection](docs/use-cases.md) | Real-world applications by domain with suggested models |
-| [Detailed Flow Diagram](docs/flow-diagram.md) | Expanded Mermaid diagrams with substeps |
-| [Quick Reference Card](docs/quick-reference.md) | One-page cheat sheet |
+| [Harness Engineering](docs/harness-engineering.md) | The code and infrastructure around the model: patterns, components, checklist |
+| [Example agent](examples/README.md) | Runnable minimal harness with tests (standard library only) |
+| [Evaluation and Testing](docs/evaluation.md) | How to measure whether an agent works |
+| [Security Threat Model](docs/security.md) | Prompt injection, excessive agency, exfiltration, MCP risks, and controls |
+| [Use Cases](docs/use-cases.md) | Applications by domain and reference architectures |
+| [Model Selection](docs/models.md) | Choosing models by task, multi-model patterns, cost tradeoffs |
+| [Flow Diagrams](docs/flow-diagram.md) | Detailed Mermaid diagrams |
+| [Quick Reference](docs/quick-reference.md) | One-page cheat sheet |
+| [References](docs/references.md) | Papers and standards behind the techniques |
 
 ## Suggested Reading Order
 
 1. **This README**: the mental model and diagram.
-2. [Quick Reference](docs/quick-reference.md): one-page summary of the loop, layers, harness, and model tiers.
+2. [Quick Reference](docs/quick-reference.md): a one-page summary.
 3. [Architecture Guide](docs/architecture.md): each layer and step in detail.
-4. [Harness Engineering](docs/harness-engineering.md): the code and infrastructure around the model.
-5. [Use Cases & Model Selection](docs/use-cases.md): where agents are applied and which models fit.
-6. [Flow Diagrams](docs/flow-diagram.md): detailed Mermaid diagrams for reference.
+4. [Harness Engineering](docs/harness-engineering.md) and the [example agent](examples/README.md): the code around the model.
+5. [Evaluation](docs/evaluation.md) and [Security](docs/security.md): how to test and protect an agent.
+6. [Use Cases](docs/use-cases.md) and [Model Selection](docs/models.md): where agents apply and how to choose models.
+7. [Flow Diagrams](docs/flow-diagram.md) and [References](docs/references.md): for reference.
 
 ## Model vs Harness
 
@@ -76,17 +82,25 @@ The model reasons and generates text. The **harness** is everything else: the or
 ai-agent-architecture/
 ├── README.md
 ├── LICENSE
+├── .github/workflows/ci.yml          # Example tests, Mermaid validation, link check
 ├── diagrams/
-│   ├── ai-agent-architecture.png         # Full-size diagram (2400x1400)
-│   └── ai-agent-architecture-small.png   # Compact version (1200x700)
+│   └── ai-agent-architecture.png     # Full-size diagram (2400x1400)
 ├── docs/
 │   ├── architecture.md
 │   ├── harness-engineering.md
+│   ├── evaluation.md
+│   ├── security.md
 │   ├── use-cases.md
+│   ├── models.md
 │   ├── flow-diagram.md
-│   └── quick-reference.md
+│   ├── quick-reference.md
+│   └── references.md
+├── examples/
+│   ├── minimal_agent.py              # Runnable harness (standard library only)
+│   ├── test_minimal_agent.py
+│   └── README.md
 └── scripts/
-    └── generate_diagram.py               # Regenerates the PNG (requires Pillow)
+    └── generate_diagram.py           # Regenerates the PNG (requires Pillow)
 ```
 
 To regenerate the diagram:
@@ -95,6 +109,13 @@ To regenerate the diagram:
 python3 -m venv .venv && source .venv/bin/activate
 pip install Pillow
 python scripts/generate_diagram.py
+```
+
+To run the example and its tests:
+
+```bash
+python3 examples/minimal_agent.py
+python3 -m unittest discover -s examples -v
 ```
 
 ## Why This Structure?
