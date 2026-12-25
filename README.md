@@ -52,6 +52,7 @@ graph TD
 | Document | Description |
 |---|---|
 | [Architecture Guide](docs/architecture.md) | Full breakdown of every layer and step |
+| [Use Cases & Model Selection](docs/use-cases.md) | Real-world applications by domain with suggested models |
 | [Detailed Flow Diagram](docs/flow-diagram.md) | Expanded Mermaid diagrams with substeps |
 | [Quick Reference Card](docs/quick-reference.md) | One-page cheat sheet |
 

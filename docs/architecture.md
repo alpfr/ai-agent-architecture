@@ -17,6 +17,8 @@
 - [Common Patterns](#common-patterns)
 - [Anti-Patterns](#anti-patterns)
 
+> 📖 **Looking for real-world applications and model recommendations?** See [Use Cases & Model Selection](use-cases.md).
+
 ---
 
 ## Overview
