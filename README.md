@@ -58,6 +58,7 @@ graph TD
 | [Example agent](examples/README.md) | Runnable minimal harness with tests (standard library only) |
 | [Evaluation and Testing](docs/evaluation.md) | How to measure whether an agent works |
 | [Security Threat Model](docs/security.md) | Prompt injection, excessive agency, exfiltration, MCP and multi-agent risks, OWASP mapping, and controls |
+| [Operations and Usage](docs/operations.md) | Staged autonomy, releases, incidents, data retention, and how to work with agents |
 | [Use Cases](docs/use-cases.md) | Applications by domain, reference architectures, and a worked example (attendance dashboard assistant) |
 | [Model Selection](docs/models.md) | Current models by tier, how to choose, and reducing cost. The only file that names models |
 | [Flow Diagrams](docs/flow-diagram.md) | Detailed Mermaid diagrams |
@@ -71,8 +72,9 @@ graph TD
 3. [Architecture Guide](docs/architecture.md): each layer and step in detail.
 4. [Harness Engineering](docs/harness-engineering.md) and the [example agent](examples/README.md): the code around the model.
 5. [Evaluation](docs/evaluation.md) and [Security](docs/security.md): how to test and protect an agent.
-6. [Use Cases](docs/use-cases.md) and [Model Selection](docs/models.md): where agents apply and how to choose models.
-7. [Flow Diagrams](docs/flow-diagram.md) and [References](docs/references.md): for reference.
+6. [Operations and Usage](docs/operations.md): how to release, run, and use an agent.
+7. [Use Cases](docs/use-cases.md) and [Model Selection](docs/models.md): where agents apply and how to choose models.
+8. [Flow Diagrams](docs/flow-diagram.md) and [References](docs/references.md): for reference.
 
 ## Model vs Harness
 
@@ -94,6 +96,7 @@ ai-agent-architecture/
 │   ├── harness-engineering.md
 │   ├── evaluation.md
 │   ├── security.md
+│   ├── operations.md
 │   ├── use-cases.md
 │   ├── models.md
 │   ├── flow-diagram.md

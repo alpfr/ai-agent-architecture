@@ -38,6 +38,14 @@ Much of this section comes from one vendor. The patterns are general, but test t
 | Common risks for LLM applications | [OWASP Top 10 for LLM Applications](https://genai.owasp.org/llm-top-10/) |
 | Risks specific to agents | [OWASP Top 10 for Agentic Applications](https://genai.owasp.org/2025-12-09/owasp-top-10-for-agentic-applications-the-benchmark-for-agentic-security-in-the-age-of-autonomous-ai/) |
 
+## Operations and Governance
+
+| Topic | Source |
+|---|---|
+| Governing agents: approvals, monitoring, ability to interrupt | OpenAI, [Practices for Governing Agentic AI Systems](https://cdn.openai.com/papers/practices-for-governing-agentic-ai-systems.pdf) |
+| Roles, shutdown, incident response, decommissioning | UC Berkeley CLTC, [Agentic AI Risk-Management Standards Profile](https://cltc.berkeley.edu/agentic-ai-risk-management-standards-profile) |
+| How people oversee agents in practice | Anthropic, [Measuring agent autonomy](https://www.anthropic.com/research/measuring-agent-autonomy) |
+
 ## Observability
 
 | Topic | Source |

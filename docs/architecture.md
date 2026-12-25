@@ -24,6 +24,8 @@
 > 🔩 **Want to understand the engineering that wraps the model?** See [Harness Engineering](harness-engineering.md).
 >
 > ✅ **Testing and protecting an agent?** See [Evaluation](evaluation.md) and [Security](security.md).
+>
+> 🚦 **Releasing, running, or using an agent?** See [Operations and Usage](operations.md).
 
 ---
 

@@ -591,7 +591,6 @@ An in-memory loop loses everything when the process restarts. For tasks that run
 A workflow engine or a framework with checkpointing gives you most of this. Build it yourself only for simple cases.
 
 ### Circuit Breaker
-### Circuit Breaker
 
 Prevents cascading failures when a tool is down.
 
@@ -710,3 +709,4 @@ A practical checklist for building a production-grade agent harness. The order m
 - [Example agent](../examples/README.md): a runnable version of the core harness pieces
 - [Evaluation and Testing](evaluation.md): measuring whether the agent works
 - [Security Threat Model](security.md): threats and the harness controls that address them
+- [Operations and Usage](operations.md): releasing, running, and using the agent

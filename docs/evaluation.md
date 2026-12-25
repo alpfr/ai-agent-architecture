@@ -118,7 +118,7 @@ Offline evals cannot cover everything real users do.
 - **Sample and review.** Regularly read a sample of real traces, including successes.
 - **Track outcome signals.** Thumbs up or down, escalation rate, retry or rephrase rate, abandonment.
 - **Alert on harness signals.** Stuck-loop rate, max-iteration stops, tool error spikes, cost per task. These come from the [observability layer](harness-engineering.md#observability-harness).
-- **Roll out gradually.** Use shadow mode or a small traffic percentage for new prompts and models, and compare against the current version.
+- **Roll out gradually.** Use shadow mode or a small traffic percentage for new prompts and models, and compare against the current version. See [Releasing](operations.md#releasing).
 
 ## Common Pitfalls
 
