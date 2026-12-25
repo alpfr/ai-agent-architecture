@@ -56,7 +56,7 @@ graph TD
 | [Example agent](examples/README.md) | Runnable minimal harness with tests (standard library only) |
 | [Evaluation and Testing](docs/evaluation.md) | How to measure whether an agent works |
 | [Security Threat Model](docs/security.md) | Prompt injection, excessive agency, exfiltration, MCP risks, and controls |
-| [Use Cases](docs/use-cases.md) | Applications by domain and reference architectures |
+| [Use Cases](docs/use-cases.md) | Applications by domain, reference architectures, and a worked example (attendance dashboard assistant) |
 | [Model Selection](docs/models.md) | Choosing models by task, multi-model patterns, cost tradeoffs |
 | [Flow Diagrams](docs/flow-diagram.md) | Detailed Mermaid diagrams |
 | [Quick Reference](docs/quick-reference.md) | One-page cheat sheet |
@@ -83,6 +83,8 @@ ai-agent-architecture/
 ├── README.md
 ├── LICENSE
 ├── .github/workflows/ci.yml          # Example tests, Mermaid validation, link check
+├── .kiro/specs/
+│   └── attendance-data-assistant/    # Worked example spec: requirements, design, tasks
 ├── diagrams/
 │   └── ai-agent-architecture.png     # Full-size diagram (2400x1400)
 ├── docs/

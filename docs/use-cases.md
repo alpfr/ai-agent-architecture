@@ -18,6 +18,7 @@
   - [Education & Research](#education--research)
 - [Model Selection](#model-selection)
 - [Reference Architectures](#reference-architectures)
+- [Worked Example: Ask-the-Data Assistant](#worked-example-ask-the-data-assistant)
 
 ---
 
@@ -386,3 +387,28 @@ graph TD
 **Memory:** Shared vector DB + graph DB + per-agent working memory
 **Harness maturity:** L4 (multi-agent system)
 **Complexity:** High — months to build, requires dedicated infrastructure
+
+---
+
+## Worked Example: Ask-the-Data Assistant
+
+A small, read-only agent for a church attendance dashboard (FastAPI on Cloud Run, Firestore, Identity-Aware Proxy). Executives ask questions such as "How did Sunday attendance trend in Q3?" and get answers computed from stored counts. The full spec is in [`.kiro/specs/attendance-data-assistant/`](../.kiro/specs/attendance-data-assistant/) (requirements, design, tasks). The implementation target is a separate repository.
+
+| Loop step | How the example uses it |
+|---|---|
+| Perceive | Resolve display names to config keys, resolve "last month" or "Q3" to dates using the server date, fill missing slots from session memory |
+| Reason and Plan | Answer single-lookup questions directly. Plan only when several tool calls are needed. Re-plan at most once |
+| Act | Four read-only tools (`list_counts`, `summarize`, `weekly_series`, `compare_ranges`) validated against a schema before they run |
+| Observe | Stop at 5 iterations or a token or time budget. Skip repeated identical calls. Retry transient errors twice |
+| Respond | Grounding check rejects any figure the tools did not return. Fall back to raw figures if a revision still fails |
+
+| Layer | How the example uses it |
+|---|---|
+| Safety | Input filter, tool gate, tool output treated as data, output redaction, 20 questions per user per hour, kill switch |
+| Memory | Last 5 question and answer pairs per user session, in process, never persisted |
+| Observability | One structured trace per question in Cloud Logging, with token counts and outcome |
+
+**Models:** Gemini on Vertex AI through the Cloud Run service account (no API key). Verify the current model id first.
+**Tools:** 4 read-only functions over the existing cached counts
+**Harness maturity:** L2 (single agent, bounded loop, evaluation set)
+**Complexity:** Low to medium. The numbers come from deterministic code, so the main risks are grounding and prompt injection. See [Security](security.md) and [Evaluation](evaluation.md).
