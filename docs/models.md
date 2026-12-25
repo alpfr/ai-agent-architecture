@@ -33,7 +33,7 @@ Prices are standard US dollar rates per million tokens. Caching, batch, long-con
 
 ## Open-Weight Models
 
-Use these when data cannot leave your infrastructure, when you need to fine-tune, or when volume makes self-hosting cheaper. Read the license: "open-weight" does not always mean unrestricted commercial use.
+Use these when data cannot leave your infrastructure, when you need to fine-tune, or when volume makes self-hosting cheaper. Read the license: "open-weight" does not always mean unrestricted commercial use. Check the files before you load them. See [Tampered Models and Training Data](security.md#tampered-models-and-training-data).
 
 | Model | License | Context window | Notes |
 |---|---|---|---|

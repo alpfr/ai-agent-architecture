@@ -60,10 +60,12 @@ graph TD
 | [Harness Engineering](docs/harness-engineering.md) | The code and infrastructure around the model: tool design, context, caching, recovery, checklist |
 | [Example agent](examples/README.md) | Runnable minimal harness with tests (standard library only) |
 | [Evaluation and Testing](docs/evaluation.md) | How to measure whether an agent works |
-| [Security Threat Model](docs/security.md) | Prompt injection, excessive agency, exfiltration, MCP and multi-agent risks, OWASP mapping, and controls |
+| [Security Threat Model](docs/security.md) | Prompt injection, excessive agency, exfiltration, tampered models, MCP and multi-agent risks, OWASP mapping, and controls |
 | [Guardrails](docs/guardrails.md) | Which checks and limits to use, where they go, and how to test them |
+| [Responding to Attacks](docs/incident-response.md) | Signs of an attack, the first hour, response by attack type, and drills |
 | [Compliance](docs/compliance.md) | EU and US rules to know, shared controls, and an agent inventory. Not legal advice |
 | [Operations and Usage](docs/operations.md) | Staged autonomy, releases, incidents, data retention, and how to work with agents |
+| [2027 Outlook](docs/outlook-2027.md) | Scheduled rules, labeled predictions, and a checklist by quarter |
 | [Use Cases](docs/use-cases.md) | Applications by domain, reference architectures, and a worked example (attendance dashboard assistant) |
 | [Model Selection](docs/models.md) | Current models by tier, how to choose, and reducing cost. The only file that names models |
 | [Flow Diagrams](docs/flow-diagram.md) | Detailed Mermaid diagrams |
@@ -77,8 +79,8 @@ graph TD
 3. [Using LLMs in Agents](docs/llm-guidelines.md): the core guidelines, with links to the detail.
 4. [Architecture Guide](docs/architecture.md): each layer and step in detail.
 5. [Harness Engineering](docs/harness-engineering.md) and the [example agent](examples/README.md): the code around the model.
-6. [Evaluation](docs/evaluation.md), [Security](docs/security.md), and [Guardrails](docs/guardrails.md): how to test and protect an agent.
-7. [Operations and Usage](docs/operations.md) and [Compliance](docs/compliance.md): how to release, run, and use an agent, and the rules to check.
+6. [Evaluation](docs/evaluation.md), [Security](docs/security.md), [Guardrails](docs/guardrails.md), and [Responding to Attacks](docs/incident-response.md): how to test and protect an agent.
+7. [Operations and Usage](docs/operations.md) and [Compliance](docs/compliance.md): how to release, run, and use an agent, and the rules to check. The [2027 Outlook](docs/outlook-2027.md) lists what is coming.
 8. [Use Cases](docs/use-cases.md) and [Model Selection](docs/models.md): where agents apply and how to choose models.
 9. [Flow Diagrams](docs/flow-diagram.md) and [References](docs/references.md): for reference.
 
@@ -105,7 +107,9 @@ ai-agent-architecture/
 │   ├── security.md
 │   ├── guardrails.md
 │   ├── operations.md
+│   ├── incident-response.md
 │   ├── compliance.md
+│   ├── outlook-2027.md
 │   ├── use-cases.md
 │   ├── models.md
 │   ├── flow-diagram.md

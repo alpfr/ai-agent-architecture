@@ -99,6 +99,8 @@ Write a one-page plan before launch:
 5. **Learn.** Find the cause, add a test that would have caught it, and fix it before you restart.
 6. **Restart at a lower stage** of autonomy.
 
+If someone attacked the agent on purpose, follow [Responding to Attacks on Agents](incident-response.md) instead. Save the evidence before you clean up, and check for poisoned memory before you restart.
+
 Rehearse the kill switch at least twice a year. Make sure the work can carry on without the agent while it is off.
 
 ## Data and Retention

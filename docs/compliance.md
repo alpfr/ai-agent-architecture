@@ -137,6 +137,8 @@ These are voluntary, but they give you structure and evidence.
 
 Neither a framework nor a certificate proves that you comply with a law.
 
+For the dates ahead, see the [2027 Outlook](outlook-2027.md).
+
 ## Checklist
 
 - [ ] Every agent is in the inventory, with an owner

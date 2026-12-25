@@ -40,6 +40,9 @@ Much of this section comes from model providers, mostly one. The patterns are ge
 |---|---|
 | Common risks for LLM applications | [OWASP Top 10 for LLM Applications](https://genai.owasp.org/llm-top-10/) |
 | Limits of filter-based defenses | Nasr et al., [The Attacker Moves Second](https://arxiv.org/abs/2510.09023v1) |
+| Prompt injection may never be fully fixed | UK NCSC, [Prompt injection is not SQL injection](https://www.ncsc.gov.uk/blog-post/prompt-injection-is-not-sql-injection) |
+| Tampered models and data | OWASP, [Supply Chain](https://genai.owasp.org/llm2026/llm042026-supply-chain/) and [Data and Model Poisoning](https://genai.owasp.org/llm2026/llm052026-data-and-model-poisoning/) |
+| Responding to attacks | Sources listed in [Responding to Attacks on Agents](incident-response.md#sources) |
 | Risks specific to agents | [OWASP Top 10 for Agentic Applications](https://genai.owasp.org/2025-12-09/owasp-top-10-for-agentic-applications-the-benchmark-for-agentic-security-in-the-age-of-autonomous-ai/) |
 
 ## Operations and Governance
