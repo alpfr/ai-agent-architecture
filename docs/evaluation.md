@@ -102,6 +102,15 @@ A practical split:
 
 Record the model name and version, prompt version, and harness commit with every eval run so results stay comparable. Because outputs vary, run each live case several times and compare rates, not single results.
 
+**Pick the rate that matches the product.** For one task run *k* times:
+
+| Metric | Meaning | Use when |
+|---|---|---|
+| **pass@k** | At least one of *k* runs succeeds | Someone picks the best attempt, or retries are cheap and checkable |
+| **pass^k** | All *k* runs succeed | Users expect it to work every time |
+
+The gap is large. An agent that succeeds 75% of the time passes three runs in a row only about 42% of the time (0.75³). Reset the environment between runs, so that one run's leftovers cannot help or break the next.
+
 ## Evaluation in Production
 
 Offline evals cannot cover everything real users do.
@@ -130,6 +139,8 @@ Offline evals cannot cover everything real users do.
 - [ ] A scenario set of at least 20 realistic cases with defined success criteria
 - [ ] Failure-injection cases for tool errors and timeouts
 - [ ] Adversarial cases from the [security checklist](security.md)
+- [ ] Several runs per live case, each from a clean environment
+- [ ] Transcripts of failures read by a person, to separate agent mistakes from grader mistakes
 - [ ] A recorded baseline for success rate, cost, and latency
 - [ ] Model, prompt, and harness versions logged with each run
 - [ ] Production traces sampled and reviewed on a schedule

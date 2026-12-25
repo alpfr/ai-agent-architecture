@@ -10,6 +10,8 @@ A practical reference for understanding how AI agents work — structured around
 
 An AI agent is **a loop, not a pipeline**. The agent cycles through **Perceive → Reason → Plan → Act → Observe** until the goal is met. Three cross-cutting layers — Safety, Memory, and Observability — stay active throughout every cycle.
 
+The steps are responsibilities, not separate model calls. And not every problem needs a loop: if you can write the steps down in advance, a single call or a fixed workflow is cheaper and more reliable. See [Do You Need an Agent?](docs/architecture.md#do-you-need-an-agent)
+
 <details>
 <summary>Interactive Mermaid diagram (click to expand)</summary>
 
@@ -51,13 +53,13 @@ graph TD
 
 | Document | Description |
 |---|---|
-| [Architecture Guide](docs/architecture.md) | Full breakdown of every layer and step |
-| [Harness Engineering](docs/harness-engineering.md) | The code and infrastructure around the model: patterns, components, checklist |
+| [Architecture Guide](docs/architecture.md) | When to use an agent, and a full breakdown of every layer and step |
+| [Harness Engineering](docs/harness-engineering.md) | The code and infrastructure around the model: tool design, context, caching, recovery, checklist |
 | [Example agent](examples/README.md) | Runnable minimal harness with tests (standard library only) |
 | [Evaluation and Testing](docs/evaluation.md) | How to measure whether an agent works |
-| [Security Threat Model](docs/security.md) | Prompt injection, excessive agency, exfiltration, MCP risks, and controls |
+| [Security Threat Model](docs/security.md) | Prompt injection, excessive agency, exfiltration, MCP and multi-agent risks, OWASP mapping, and controls |
 | [Use Cases](docs/use-cases.md) | Applications by domain, reference architectures, and a worked example (attendance dashboard assistant) |
-| [Model Selection](docs/models.md) | Choosing models by task, multi-model patterns, cost tradeoffs |
+| [Model Selection](docs/models.md) | Current models by tier, how to choose, and reducing cost. The only file that names models |
 | [Flow Diagrams](docs/flow-diagram.md) | Detailed Mermaid diagrams |
 | [Quick Reference](docs/quick-reference.md) | One-page cheat sheet |
 | [References](docs/references.md) | Papers and standards behind the techniques |

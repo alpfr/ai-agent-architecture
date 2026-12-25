@@ -1,6 +1,6 @@
 # References
 
-Sources behind the techniques and standards named in this repository. Links were checked when this file was written.
+Sources behind the techniques and standards named in this repository. Last reviewed 2026-12-25.
 
 ## Reasoning and Agent Techniques
 
@@ -16,24 +16,34 @@ Sources behind the techniques and standards named in this repository. Links were
 | Topic | Source |
 |---|---|
 | Practical guidance on agent design patterns | Anthropic, [Building effective agents](https://www.anthropic.com/engineering/building-effective-agents) |
+| Managing context: just-in-time loading, compaction, notes, sub-agents | Anthropic, [Effective context engineering for AI agents](https://anthropic.com/engineering/effective-context-engineering-for-ai-agents) |
+| Tool design | Anthropic, [Writing tools for agents](https://anthropic.com/engineering/writing-tools-for-agents) |
+| Work that spans many sessions | Anthropic, [Effective harnesses for long-running agents](https://anthropic.com/engineering/effective-harnesses-for-long-running-agents) |
+| Removing scaffolding that newer models do not need | Anthropic, [Harnessing Claude's intelligence](https://claude.com/resources/articles/harnessing-claudes-intelligence) |
+| When multi-agent systems pay off, and what they cost | Anthropic, [How we built our multi-agent research system](https://www.anthropic.com/engineering/multi-agent-research-system) |
+| Evaluation, pass@k and pass^k | Anthropic, [Demystifying evals for AI agents](https://anthropic.com/engineering/demystifying-evals-for-ai-agents) |
+
+Much of this section comes from one vendor. The patterns are general, but test them on the models you use.
 
 ## Tool Integration
 
 | Topic | Source |
 |---|---|
-| **Model Context Protocol (MCP)** | [modelcontextprotocol.io](https://modelcontextprotocol.io) |
+| **Model Context Protocol (MCP)** | [modelcontextprotocol.io](https://modelcontextprotocol.io), [2026-07-28 release](https://blog.modelcontextprotocol.io/posts/2026-07-28/) |
 
 ## Security
 
 | Topic | Source |
 |---|---|
 | Common risks for LLM applications | [OWASP Top 10 for LLM Applications](https://genai.owasp.org/llm-top-10/) |
+| Risks specific to agents | [OWASP Top 10 for Agentic Applications](https://genai.owasp.org/2025-12-09/owasp-top-10-for-agentic-applications-the-benchmark-for-agentic-security-in-the-age-of-autonomous-ai/) |
 
 ## Observability
 
 | Topic | Source |
 |---|---|
 | Tracing and metrics standards | [OpenTelemetry documentation](https://opentelemetry.io/docs/) |
+| Standard span and attribute names for model and agent calls | [OpenTelemetry GenAI semantic conventions](https://github.com/open-telemetry/semantic-conventions-genai) |
 
 ## Notes
 

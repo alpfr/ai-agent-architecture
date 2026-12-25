@@ -1,6 +1,8 @@
 # AI Agent Architecture — Use Cases, Applications & Model Selection
 
-> **Note on model information.** Model names, versions, prices, context windows, and availability change frequently. Treat the model tables here as starting points and confirm current details in each provider's documentation before choosing. Fit ratings are general guidance, not benchmark results. Evaluate candidates on your own tasks.
+> **Model guidance here is by tier** (small, balanced, frontier). Current model names, prices, and context windows are in [Model Selection](models.md), so there is one place to keep up to date. The tiers are starting points, not benchmark results. Test candidates on your own tasks.
+
+> **Many of these use cases do not need an agent.** Rows without an Observe step are often a single model call or a fixed workflow. See [Do You Need an Agent?](architecture.md#do-you-need-an-agent)
 
 > For the engineering that surrounds the model in each of these use cases, see [Harness Engineering](harness-engineering.md).
 
@@ -52,14 +54,10 @@ Observe:   All tests pass → respond
 Respond:   "Added pagination with page/pageSize params. All 12 tests pass."
 ```
 
-**Suggested Models:**
-| Model | Fit | Why |
+**Choosing a model:**
+| Starting tier | What to test for | Main control |
 |---|---|---|
-| Claude Opus / Claude Sonnet | ⭐ Primary | Strong at complex multi-file code reasoning, long context, tool use |
-| GPT-4o | ⭐ Primary | Reliable code generation, strong function calling |
-| Gemini 2.5 Pro | ⭐ Primary | 1M token context for large codebases, strong code understanding |
-| DeepSeek-R1 | Good | Strong code reasoning at lower cost |
-| Codestral / Mistral Large | Good | Fast code completion, good for simpler tasks |
+| Balanced for everyday changes, frontier for large or multi-file work | Tool use, long-context code reasoning, ability to run tests | Run generated code in a sandbox. Tests are the Observe step, so weak tests mean weak agents |
 
 ---
 
@@ -78,21 +76,22 @@ Respond:   "Added pagination with page/pageSize params. All 12 tests pass."
 User: "My order hasn't arrived and it's been 2 weeks"
 
 Perceive:  Extract: order inquiry, 2-week delay concern
+           (customer_id comes from the signed-in session, not from the message)
 Act:       query_orders(customer_id="C-4521") → Order #8812, shipped Dec 10
 Act:       track_shipment(tracking="TRK-99281") → Stuck at distribution center
 Reason:    Shipment is stuck, customer has been waiting too long, offer reshipment
+Act:       create_reshipment(order="8812") → Harness checks policy: over 10 days in transit
+           and under the value limit, so no human approval needed → TRK-10442
+Observe:   Reshipment confirmed
 Respond:   "Your order #8812 appears stuck in transit at [location]. I've initiated
             a replacement shipment with expedited delivery. New tracking: TRK-10442.
             Expected arrival: 2-3 business days."
 ```
 
-**Suggested Models:**
-| Model | Fit | Why |
+**Choosing a model:**
+| Starting tier | What to test for | Main control |
 |---|---|---|
-| Claude Sonnet | ⭐ Primary | Balanced cost/performance, empathetic tone, strong tool use |
-| GPT-4o mini | ⭐ Primary | Cost-effective for high-volume support, fast responses |
-| Gemini 2.0 Flash | ⭐ Primary | Low latency, good for real-time chat, affordable |
-| Llama 3.1 70B | Good | Self-hosted option for data-sensitive environments |
+| Small or balanced | Low latency, tone, reliable tool use | Refunds, reshipments, and account changes go through policy checks in code, not the model's judgment |
 
 ---
 
@@ -113,21 +112,20 @@ User: "What were our top 5 products by revenue last quarter?"
 Perceive:  Intent: revenue ranking, entities: top 5, last quarter, products
 Act:       query_schema("products", "orders") → understand table structure
 Reason:    Need to join orders with products, filter by date range, aggregate
+           "Last quarter" = 2026-07-01 up to 2026-10-01 (from the server date, Dec 2026)
 Act:       run_sql("SELECT p.name, SUM(o.amount) AS revenue FROM orders o
             JOIN products p ON o.product_id = p.id
-            WHERE o.created_at >= '2024-10-01' GROUP BY p.name
+            WHERE o.created_at >= '2026-07-01' AND o.created_at < '2026-10-01'
+            GROUP BY p.name
             ORDER BY revenue DESC LIMIT 5")
-Observe:   5 rows returned, revenue values look reasonable
+Observe:   5 rows returned, total is within the quarter's known revenue
 Respond:   Table with top 5 products + a bar chart visualization
 ```
 
-**Suggested Models:**
-| Model | Fit | Why |
+**Choosing a model:**
+| Starting tier | What to test for | Main control |
 |---|---|---|
-| Claude Opus / Sonnet | ⭐ Primary | Excellent at complex SQL, strong analytical reasoning |
-| GPT-4o | ⭐ Primary | Reliable SQL generation, good with structured output |
-| Gemini 2.5 Pro | ⭐ Primary | Handles massive schemas with 1M context window |
-| Qwen 2.5 72B | Good | Strong data reasoning, self-hostable |
+| Balanced, or frontier for complex schemas | SQL accuracy, structured output | Use a read-only database role with row limits and query timeouts. Show the query with the answer |
 
 ---
 
@@ -141,13 +139,10 @@ Respond:   Table with top 5 products + a bar chart visualization
 | SEO Content Optimization | Perceive → Act → Reason → Respond | Analyze keywords, audit existing content, suggest improvements |
 | Image + Text Campaigns | Perceive → Plan → Act → Respond | Generate copy and image prompts together, ensure brand consistency |
 
-**Suggested Models:**
-| Model | Fit | Why |
+**Choosing a model:**
+| Starting tier | What to test for | Main control |
 |---|---|---|
-| Claude Opus | ⭐ Primary | Strongest long-form writing quality and nuance |
-| GPT-4o | ⭐ Primary | Versatile creative output, multimodal for image understanding |
-| Gemini 2.5 Pro | Good | Multimodal (text + image + video understanding) |
-| Llama 3.1 405B | Good | Open-source option for high-volume content pipelines |
+| Balanced or frontier | Writing quality, following a style guide, image input if needed | Human review before publishing. Check facts and rights |
 
 ---
 
@@ -161,13 +156,10 @@ Respond:   Table with top 5 products + a bar chart visualization
 | HR Onboarding Automation | Perceive → Plan → Act → Observe | Provision accounts, schedule orientation, track completion |
 | Legal Document Review | Perceive → Reason → Respond | Flag risk clauses, compare against templates, suggest edits |
 
-**Suggested Models:**
-| Model | Fit | Why |
+**Choosing a model:**
+| Starting tier | What to test for | Main control |
 |---|---|---|
-| Claude Sonnet | ⭐ Primary | Strong document understanding, careful with sensitive content |
-| GPT-4o | ⭐ Primary | Reliable structured extraction, good with forms and tables |
-| Gemini 2.5 Flash | Good | Fast document processing at scale, cost-effective |
-| Mistral Large | Good | Good European data residency option, solid reasoning |
+| Small for extraction, balanced for review | Document and image input, structured output | Validate extracted fields against rules. Send low-confidence cases to a person |
 
 ---
 
@@ -181,13 +173,10 @@ Respond:   Table with top 5 products + a bar chart visualization
 | Phishing Analysis | Perceive → Reason → Act → Respond | Analyze email headers/content/URLs, classify threat level, block or flag |
 | Access Review Automation | Perceive → Act → Observe → Respond | Audit IAM policies, flag excessive permissions, suggest least-privilege changes |
 
-**Suggested Models:**
-| Model | Fit | Why |
+**Choosing a model:**
+| Starting tier | What to test for | Main control |
 |---|---|---|
-| Claude Opus | ⭐ Primary | Careful reasoning for high-stakes security decisions |
-| GPT-4o | ⭐ Primary | Strong structured analysis, good pattern recognition |
-| Llama 3.1 70B/405B | ⭐ Primary | Self-hosted for air-gapped or classified environments |
-| Mistral Large | Good | EU-hosted option for GDPR-sensitive security operations |
+| Frontier for investigation, small for alert triage. Open-weight if air-gapped | Careful reasoning, low false-negative rate | Logs and emails are attacker-controlled input. Containment actions need approval or a tested rollback |
 
 ---
 
@@ -201,13 +190,10 @@ Respond:   Table with top 5 products + a bar chart visualization
 | Patient Triage Assistant | Perceive → Reason → Respond (with human gate) | Assess symptoms, suggest urgency level, route to appropriate care |
 | Lab Result Interpretation | Perceive → Act → Reason → Respond | Pull reference ranges, flag abnormals, generate plain-language summary |
 
-**Suggested Models:**
-| Model | Fit | Why |
+**Choosing a model:**
+| Starting tier | What to test for | Main control |
 |---|---|---|
-| Med-PaLM 2 / Gemini | ⭐ Primary | Medical-domain research models. Access is restricted, so confirm availability first |
-| GPT-4o (with medical prompting) | Good | Strong medical knowledge, requires careful guardrails |
-| Llama 3.1 (fine-tuned) | Good | Self-hosted for HIPAA compliance, fine-tunable on medical data |
-| BioMistral | Niche | Open-source, biomedical domain-specific |
+| Balanced or frontier, under a suitable data agreement. Open-weight if data must stay in-house | Grounding in cited sources, calibrated uncertainty | Confirm that the provider and the specific features you use are covered by your HIPAA or local agreement |
 
 > ⚠️ **Healthcare agents must always include human-in-the-loop for clinical decisions. AI assists; clinicians decide.**
 
@@ -223,13 +209,10 @@ Respond:   Table with top 5 products + a bar chart visualization
 | Portfolio Rebalancing | Perceive → Plan → Act → Observe (with human gate) | Analyze drift, propose trades, seek approval, execute |
 | Regulatory Compliance (KYC/AML) | Perceive → Act → Reason → Respond | Screen entities, check watchlists, generate compliance reports |
 
-**Suggested Models:**
-| Model | Fit | Why |
+**Choosing a model:**
+| Starting tier | What to test for | Main control |
 |---|---|---|
-| Claude Opus | ⭐ Primary | Nuanced reasoning for financial analysis, long document understanding |
-| GPT-4o | ⭐ Primary | Strong numerical reasoning, reliable structured output |
-| Bloomberg GPT (domain) | Niche | Financial-domain model. Not generally available, so confirm access first |
-| Llama 3.1 70B (fine-tuned) | Good | Self-hosted for proprietary trading data |
+| Balanced or frontier | Numerical work through code or tools, long documents | Do arithmetic in code, never in model text. Keep a full audit trail |
 
 > ⚠️ **Financial agents should never execute trades without human approval. Always include a human gate for irreversible financial actions.**
 
@@ -245,19 +228,16 @@ Respond:   Table with top 5 products + a bar chart visualization
 | Curriculum Design | Perceive → Plan → Act → Respond | Analyze learning objectives, generate lesson plans, create materials |
 | Lab Experiment Assistant | Perceive → Reason → Act → Observe | Guide experimental setup, log observations, suggest next steps |
 
-**Suggested Models:**
-| Model | Fit | Why |
+**Choosing a model:**
+| Starting tier | What to test for | Main control |
 |---|---|---|
-| Claude Sonnet | ⭐ Primary | Clear explanations, patient teaching style, accurate |
-| GPT-4o | ⭐ Primary | Broad knowledge, good at adapting difficulty level |
-| Gemini 2.5 Pro | Good | Multimodal (can understand diagrams, charts, handwriting) |
-| Llama 3.1 70B | Good | Self-hosted for student data privacy |
+| Balanced | Clear explanation, image input for diagrams and handwriting | Check age and student-data rules. A person reviews grades that count |
 
 ---
 
 ## Model Selection
 
-Model comparison, task-based selection, multi-model patterns, and cost tradeoffs are in [Model Selection](models.md). The per-domain model suggestions above are starting points. Model names and details change often, so verify them against provider documentation.
+Current models by tier, how to choose, multi-model setups, and cost reduction are in [Model Selection](models.md).
 
 ---
 
@@ -281,7 +261,7 @@ graph LR
     style MEMORY fill:#533483,stroke:#533483,color:#fff
 ```
 
-**Model:** Claude Sonnet or GPT-4o
+**Model:** One balanced model
 **Tools:** 2-5 focused tools (e.g., database query, API call, file read)
 **Memory:** Conversation history only
 **Harness maturity:** L1 (basic agent)
@@ -327,7 +307,7 @@ graph TD
     style MEMORY fill:#533483,stroke:#533483,color:#fff
 ```
 
-**Models:** Flash (router/evaluator) + Opus (planner) + Sonnet (responder)
+**Models:** Shown with a router and a separate evaluator. Start with one model for the whole loop, and split only when evaluation shows a gain
 **Tools:** 5-15 tools via MCP or function calling
 **Memory:** Vector store + session history + user preferences
 **Harness maturity:** L2 to L3 (production, multi-model)
@@ -337,7 +317,7 @@ graph TD
 
 ### Enterprise Multi-Agent System
 
-Best for: Complex workflows, cross-functional automation, enterprise platforms.
+Best for: Broad work that splits into independent parts. Use it only after a single agent has hit a measured limit. See [when multi-agent helps](architecture.md#multi-agent-delegation).
 
 ```mermaid
 graph TD
@@ -406,7 +386,7 @@ A small, read-only agent for a church attendance dashboard (FastAPI on Amazon EK
 |---|---|
 | Safety | Input filter, tool gate, tool output treated as data, output redaction, 20 questions per user per hour, kill switch |
 | Memory | Last 5 question and answer pairs per user session, in process, never persisted |
-| Observability | One structured trace per question in Cloud Logging, with token counts and outcome |
+| Observability | One structured trace per question in Amazon CloudWatch Logs, with token counts and outcome |
 
 **Models:** A model on Amazon Bedrock through an EKS Pod Identity role (no API key). Verify the current model id and that it is enabled in the Region first.
 **Tools:** 4 read-only functions over the existing cached counts

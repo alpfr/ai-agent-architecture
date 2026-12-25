@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 """Minimal agent harness.
 
-Shows the harness pieces from docs/harness-engineering.md in about 250 lines:
-orchestration loop, tool registry with argument checks, retries, human approval
-gate for destructive tools, stuck detection, iteration limit, result truncation,
-and structured tracing.
+Shows the harness pieces from docs/harness-engineering.md in one short file:
+orchestration loop, tool registry with argument checks, safe retries, human
+approval gate for destructive tools, parallel tool calls, stuck detection,
+iteration and time limits, result truncation, and structured tracing.
 
 Standard library only. Runs offline with a scripted model. An optional adapter
-for the Anthropic API is included (see examples/README.md; it is not covered by
-the tests because it needs network access and an API key).
+for the Anthropic API is included (see examples/README.md; the tests cover its
+message mapping with a fake client, not live calls).
 
     python examples/minimal_agent.py            # offline demo
     python examples/minimal_agent.py --live "What is 12 * (3 + 4)?"
@@ -38,12 +38,35 @@ class ToolCall:
 
 
 @dataclass
+class ToolCalls:
+    """One model turn that asks for one or more tools.
+
+    `raw` is the provider's own copy of the turn. The harness stores it and hands
+    it back untouched, because some providers require reasoning blocks to be
+    returned exactly as they were sent.
+    """
+
+    calls: list
+    raw: Any = None
+
+
+@dataclass
 class Final:
     text: str
 
 
+@dataclass
+class Incomplete:
+    """The model stopped before finishing (output limit, refusal). Not an answer."""
+
+    reason: str
+
+
+Step = Union[ToolCall, ToolCalls, Final, Incomplete]  # a bare ToolCall means one call
+
+
 class Model(Protocol):
-    def decide(self, history: list, tools: list) -> Union[ToolCall, Final]:
+    def decide(self, history: list, tools: list) -> Step:
         ...
 
 
@@ -53,7 +76,7 @@ class ScriptedModel:
     def __init__(self, steps: list):
         self._steps = list(steps)
 
-    def decide(self, history: list, tools: list) -> Union[ToolCall, Final]:
+    def decide(self, history: list, tools: list) -> Step:
         if not self._steps:
             return Final("(scripted model has no more steps)")
         return self._steps.pop(0)
@@ -74,7 +97,34 @@ class Tool:
     description: str
     input_schema: dict
     fn: Callable[..., Any]
-    destructive: bool = False
+    destructive: bool = False  # has side effects: needs approval, and is not retried
+    idempotent: bool = False   # a destructive tool that is safe to run twice may be retried
+
+
+_JSON_TYPES = {"string": str, "integer": int, "number": (int, float),
+               "boolean": bool, "array": list, "object": dict}
+
+
+def check_args(schema: dict, args: dict) -> list:
+    """Return a list of problems. Covers required, unknown, and top-level types only.
+
+    Use a full JSON Schema validator in production.
+    """
+    props = schema.get("properties", {})
+    problems = [f"missing required argument '{k}'" for k in schema.get("required", []) if k not in args]
+    for name, value in args.items():
+        if name not in props:
+            problems.append(f"unknown argument '{name}'")
+            continue
+        expected = props[name].get("type")
+        python_type = _JSON_TYPES.get(expected)
+        if python_type is None:
+            continue
+        # bool is a subclass of int in Python, so rule it out for numbers explicitly
+        wrong_bool = isinstance(value, bool) and expected != "boolean"
+        if wrong_bool or not isinstance(value, python_type):
+            problems.append(f"argument '{name}' must be of type {expected}")
+    return problems
 
 
 class ToolRegistry:
@@ -157,7 +207,8 @@ def default_registry() -> ToolRegistry:
 @dataclass
 class Limits:
     max_iterations: int = 8       # hard stop for the loop
-    max_tool_retries: int = 2     # retries for TransientError only
+    max_seconds: float = 300.0    # checked between steps; does not interrupt a running tool
+    max_tool_retries: int = 2     # retries for TransientError, on tools that are safe to repeat
     max_repeat_calls: int = 2     # identical call allowed this many times
     backoff_seconds: float = 0.2  # base for exponential backoff
     max_result_chars: int = 2000  # truncate tool output to protect the context window
@@ -182,63 +233,89 @@ class Agent:
     def run(self, user_input: str) -> str:
         history: list = [{"role": "user", "text": user_input}]
         seen: list = []
+        deadline = time.monotonic() + self.limits.max_seconds
 
         for i in range(1, self.limits.max_iterations + 1):
+            if time.monotonic() >= deadline:
+                self._trace(i, "timeout")
+                return "Stopped: reached the time limit."
+
             step = self.model.decide(history, self.registry.specs())
 
             if isinstance(step, Final):
                 self._trace(i, "final", chars=len(step.text))
                 return step.text
+            if isinstance(step, Incomplete):
+                self._trace(i, "incomplete", reason=step.reason)
+                return f"Stopped: the model did not finish its turn ({step.reason})."
 
-            key = (step.name, json.dumps(step.args, sort_keys=True))
-            seen.append(key)
-            if seen.count(key) > self.limits.max_repeat_calls:
-                self._trace(i, "stuck", tool=step.name)
-                return "Stopped: the agent repeated the same tool call without making progress."
+            turn = step if isinstance(step, ToolCalls) else ToolCalls([step])
 
-            history.append({"role": "assistant",
-                            "tool_call": {"id": step.id, "name": step.name, "args": step.args}})
-            result = self._act(i, step)
-            history.append({"role": "tool", "id": step.id, "name": step.name, "result": result})
+            for call in turn.calls:
+                key = (call.name, json.dumps(call.args, sort_keys=True))
+                seen.append(key)
+                if seen.count(key) > self.limits.max_repeat_calls:
+                    self._trace(i, "stuck", tool=call.name)
+                    return "Stopped: the agent repeated the same tool call without making progress."
+
+            history.append({"role": "assistant", "raw": turn.raw, "tool_calls": [
+                {"id": c.id, "name": c.name, "args": c.args} for c in turn.calls]})
+            # Run in order. Read-only calls could run concurrently; keep writes sequential.
+            for call in turn.calls:
+                result, is_error = self._act(i, call)
+                history.append({"role": "tool", "id": call.id, "name": call.name,
+                                "result": result, "is_error": is_error})
 
         self._trace(self.limits.max_iterations, "max_iterations")
         return "Stopped: reached the maximum number of iterations."
 
     # -- Act ---------------------------------------------------------------
 
-    def _act(self, i: int, call: ToolCall) -> str:
+    def _act(self, i: int, call: ToolCall) -> tuple:
+        """Run one tool call. Returns (result text, is_error)."""
         tool = self.registry.get(call.name)
         if tool is None:
             self._trace(i, "unknown_tool", tool=call.name)
-            return f"error: unknown tool '{call.name}'"
+            return f"error: unknown tool '{call.name}'", True
 
-        missing = [k for k in tool.input_schema.get("required", []) if k not in call.args]
-        if missing:
-            self._trace(i, "bad_args", tool=call.name, missing=missing)
-            return f"error: missing required argument(s): {', '.join(missing)}"
+        # Validate first, so a human is never asked to approve a malformed call.
+        problems = check_args(tool.input_schema, call.args)
+        if problems:
+            self._trace(i, "bad_args", tool=call.name, problems=problems)
+            return f"error: {'; '.join(problems)}", True
 
         if tool.destructive and not self.approve(call.name, call.args):
             self._trace(i, "denied", tool=call.name)
-            return "error: action denied. A human must approve destructive actions."
+            return "error: action denied. A human must approve destructive actions.", True
+
+        # A timeout does not prove that a write failed. Repeating it could apply it twice.
+        safe_to_repeat = tool.idempotent or not tool.destructive
+        retries = self.limits.max_tool_retries if safe_to_repeat else 0
 
         start = time.monotonic()
-        for attempt in range(self.limits.max_tool_retries + 1):
+        is_error = False
+        for attempt in range(retries + 1):
             try:
                 result = str(tool.fn(**call.args))
                 break
             except TransientError as exc:
-                if attempt == self.limits.max_tool_retries:
-                    result = f"error: tool kept failing: {exc}"
+                if attempt == retries:
+                    is_error = True
+                    result = f"error: tool kept failing: {exc}" if safe_to_repeat else (
+                        f"error: outcome unknown: {exc}. The action may have been applied. "
+                        "Check its state before trying again.")
                     break
                 time.sleep(self.limits.backoff_seconds * (2 ** attempt))
-            except Exception as exc:  # tool bugs and bad arguments go back to the model
+            except Exception as exc:  # tool bugs go back to the model as errors
+                is_error = True
                 result = f"error: {type(exc).__name__}: {exc}"
                 break
 
         if len(result) > self.limits.max_result_chars:
             result = result[: self.limits.max_result_chars] + " ...[truncated]"
-        self._trace(i, "tool", tool=call.name, ms=round((time.monotonic() - start) * 1000, 1))
-        return result
+        self._trace(i, "tool", tool=call.name, ok=not is_error,
+                    ms=round((time.monotonic() - start) * 1000, 1))
+        return result, is_error
 
     # -- Observability -----------------------------------------------------
 
@@ -250,7 +327,7 @@ class Agent:
 
 
 # --------------------------------------------------------------------------
-# Optional live adapter (not covered by tests)
+# Optional live adapter (message mapping is tested; live calls are not)
 # --------------------------------------------------------------------------
 
 
@@ -260,23 +337,30 @@ class AnthropicModel:
     Requires `pip install anthropic`, ANTHROPIC_API_KEY, and a model name.
     """
 
-    def __init__(self, model: str, max_tokens: int = 1024,
-                 system: str = "You are a careful assistant. Use tools when needed."):
-        import anthropic  # imported lazily so the offline demo has no dependency
+    def __init__(self, model: str, max_tokens: int = 16000,
+                 system: str = "You are a careful assistant. Use tools when needed.",
+                 client: Any = None):
+        if client is None:
+            import anthropic  # imported lazily so the offline demo has no dependency
 
-        self._client = anthropic.Anthropic()
+            client = anthropic.Anthropic()
+        self._client = client
         self._model = model
-        self._max_tokens = max_tokens
+        self._max_tokens = max_tokens  # on models that think, this covers thinking plus the answer
         self._system = system
 
-    def decide(self, history: list, tools: list) -> Union[ToolCall, Final]:
+    def decide(self, history: list, tools: list) -> Step:
         response = self._client.messages.create(
             model=self._model, max_tokens=self._max_tokens, system=self._system,
             tools=tools, messages=self._to_messages(history))
-        for block in response.content:
-            if block.type == "tool_use":
-                return ToolCall(block.id, block.name, dict(block.input))
-        return Final("".join(b.text for b in response.content if b.type == "text"))
+        if response.stop_reason == "tool_use":
+            calls = [ToolCall(b.id, b.name, dict(b.input))
+                     for b in response.content if b.type == "tool_use"]
+            return ToolCalls(calls, raw=response.content)
+        if response.stop_reason in ("end_turn", "stop_sequence"):
+            return Final("".join(b.text for b in response.content if b.type == "text"))
+        # max_tokens, refusal, and so on: any text or tool call here may be cut off
+        return Incomplete(str(response.stop_reason))
 
     @staticmethod
     def _to_messages(history: list) -> list:
@@ -284,13 +368,16 @@ class AnthropicModel:
         for item in history:
             if item["role"] == "user":
                 messages.append({"role": "user", "content": item["text"]})
-            elif "tool_call" in item:
-                tc = item["tool_call"]
-                messages.append({"role": "assistant", "content": [
-                    {"type": "tool_use", "id": tc["id"], "name": tc["name"], "input": tc["args"]}]})
+            elif item["role"] == "assistant":
+                messages.append({"role": "assistant", "content": item["raw"]})
             else:
-                messages.append({"role": "user", "content": [
-                    {"type": "tool_result", "tool_use_id": item["id"], "content": item["result"]}]})
+                block = {"type": "tool_result", "tool_use_id": item["id"],
+                         "content": item["result"], "is_error": item["is_error"]}
+                # All results for one assistant turn go back in a single user message.
+                if messages[-1]["role"] == "user":
+                    messages[-1]["content"].append(block)
+                else:
+                    messages.append({"role": "user", "content": [block]})
         return messages
 
 

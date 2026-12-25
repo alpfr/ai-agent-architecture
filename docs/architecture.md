@@ -3,6 +3,7 @@
 ## Table of Contents
 
 - [Overview](#overview)
+- [Do You Need an Agent?](#do-you-need-an-agent)
 - [Cross-Cutting Layers](#cross-cutting-layers)
   - [Layer A: Safety & Guardrails](#layer-a-safety--guardrails)
   - [Layer B: Memory](#layer-b-memory)
@@ -33,28 +34,57 @@ An AI agent is a system that **perceives** its environment, **reasons** about wh
 This is fundamentally different from a single LLM call. A chatbot generates one response. An agent loops: it thinks, acts, checks, and adapts.
 
 ```
-┌─────────────────────────────────────────────────────┐
-│           CROSS-CUTTING LAYERS (always active)       │
-│  ┌─────────────┐ ┌──────────┐ ┌───────────────────┐ │
-│  │   Safety &   │ │  Memory  │ │  Observability &  │ │
-│  │  Guardrails  │ │  System  │ │     Control       │ │
-│  └─────────────┘ └──────────┘ └───────────────────┘ │
-│                                                      │
-│   ┌──────────┐    ┌──────────┐    ┌──────────┐      │
-│   │ Perceive │───▶│  Reason  │───▶│   Plan   │      │
-│   └──────────┘    └────┬─────┘    └────┬─────┘      │
-│        ▲               │               │             │
-│        │          (simple)         (complex)         │
-│        │               │               │             │
-│        │               ▼               ▼             │
-│   ┌──────────┐    ┌──────────┐    ┌──────────┐      │
-│   │ Observe  │◀───│ Respond  │◀───│   Act    │      │
-│   └──────────┘    └──────────┘    └──────────┘      │
-│        │                                             │
-│        └──── (goal not met? loop back to Reason) ──▶ │
-│                                                      │
-└─────────────────────────────────────────────────────┘
+┌──────────────────────────────────────────────────────────────┐
+│              CROSS-CUTTING LAYERS (always active)            │
+│    Safety & Guardrails  |  Memory  |  Observability          │
+│                                                              │
+│  ┌──────────┐     ┌──────────┐     ┌──────────┐              │
+│  │ Perceive │────▶│  Reason  │────▶│   Plan   │              │
+│  └──────────┘     └──┬────▲──┘     └────┬─────┘              │
+│                      │    │             │                    │
+│             (simple) │    │ (goal       │                    │
+│         ┌────────────┘    │  not met)   │                    │
+│         ▼                 │             ▼                    │
+│  ┌──────────┐     ┌───────┴──┐     ┌──────────┐              │
+│  │ Respond  │◀────│ Observe  │◀────│   Act    │              │
+│  └──────────┘     └──────────┘     └──────────┘              │
+│             (goal met)                                       │
+└──────────────────────────────────────────────────────────────┘
 ```
+
+**The six steps are responsibilities, not six model calls.** In most agents built today, one model turn covers Reason, Plan, and the choice of action, and the next turn covers Observe. Start with a single loop: call the model, run the tools it asks for, return the results, repeat. Split a step into its own call or model only when an [evaluation](evaluation.md) shows that it helps.
+
+---
+
+## Do You Need an Agent?
+
+Use the simplest design that does the job. Each step up this table adds cost, latency, and ways to fail.
+
+| Design | Who controls the steps | Use when |
+|---|---|---|
+| **Single model call** (with retrieval or examples if needed) | Your code | The task is one transformation: classify, extract, summarize, answer from given text |
+| **Workflow** | Your code, with model calls at fixed points | You can write the steps down in advance |
+| **Single agent** | The model, inside harness limits | The steps depend on what the agent finds along the way |
+| **Multi-agent system** | A coordinating model | Subtasks are independent, and one context window cannot hold the work |
+
+Choose an agent only if all four answers are yes:
+
+1. **Is the path unpredictable?** If you can draw the flowchart, build the flowchart.
+2. **Is the task worth the extra tokens and time?**
+3. **Can the model do each part reliably?** Test the hardest part by itself first.
+4. **Can mistakes be caught and undone?** If not, add tests, approvals, or rollback before adding autonomy.
+
+**Workflow patterns to try first:**
+
+| Pattern | How it works | Example |
+|---|---|---|
+| Prompt chaining | Each call works on the previous output, with checks between | Outline, check, then draft |
+| Routing | Classify the input, then send it to a specialized path | Refund, technical, and general support queues |
+| Parallelization | Run independent parts, or several attempts, at once | Review one diff for security, style, and tests |
+| Orchestrator-workers | One call splits the work, workers do it, one call merges | Edits across a number of files not known in advance |
+| Evaluator-optimizer | One call drafts, another critiques, repeat | Translation with a clear quality rubric |
+
+These pattern names come from Anthropic's [Building effective agents](https://www.anthropic.com/engineering/building-effective-agents).
 
 ---
 
@@ -86,7 +116,7 @@ These are not steps. They run continuously across every cycle of the loop.
 
 **Why it's a layer, not a step:** Memory is accessed during perception (retrieving context), during reasoning (RAG — retrieval-augmented generation), during planning (recalling what worked before), and after actions (storing results). It's not a one-time lookup.
 
-**Key architectural concern:** Context window management. LLMs have finite context. The memory system must decide what to include, what to summarize, and what to leave in external storage.
+**Key architectural concern:** Context is a limited budget even when the window is large. Recall gets worse as the window fills, so a million-token window is not a reason to load everything. The memory system must decide what to include, what to summarize, and what to leave in external storage. See [Context Window Manager](harness-engineering.md#context-window-manager).
 
 ### Layer C: Observability & Control
 
@@ -155,11 +185,12 @@ graph TD
 - Decide: can this be answered directly, or does it need a multi-step plan?
 - If simple → generate response and skip to Step 6
 - If complex → move to Step 3
-- Apply reasoning strategies as needed:
-  - **Chain of Thought (CoT)** — think step-by-step before answering
-  - **ReAct** — interleave reasoning and action
-  - **Tree of Thought** — explore multiple reasoning paths
-  - **Reflection** — critique own reasoning before committing
+- Set how much the model reasons. Most current models reason internally and expose an effort or thinking setting. Tune that setting first
+- Apply explicit strategies where they still add something:
+  - **ReAct** — interleave reasoning and action. This is what a tool-calling loop does by default
+  - **Reflection** — critique a draft before committing. It works best against something concrete, such as test results or a rubric
+  - **Chain of Thought (CoT)** — prompt the model to think step by step. Useful for models without built-in reasoning, usually redundant for the rest
+  - **Tree of Thought** — explore multiple reasoning paths. Costly, so reserve it for search-like problems
 
 **Key consideration:** The "simple vs complex" decision is itself a skill. Over-planning simple tasks wastes resources. Under-planning complex tasks leads to failures.
 
@@ -222,13 +253,16 @@ graph TD
 **What happens:**
 - Execute the next step in the plan
 - Call tools — APIs, databases, code execution, file I/O
+- Handle several tool calls in one turn. Run independent reads in parallel, keep writes in order, and return every result
 - Connect through protocols — MCP (Model Context Protocol), function calling, plugin systems
 - Handle errors with a strategy:
-  - **Retry** with backoff for transient failures
+  - **Retry** with backoff for transient failures, but only if repeating the action is safe (see below)
   - **Fallback** to alternative tools or approaches
   - **Degrade gracefully** — return partial results rather than nothing
   - **Escalate** — ask the user when stuck
 - Record action results and feed them back into memory
+
+**Retries and side effects:** A timeout on a write does not mean the write failed. Retrying a payment or an email can do it twice. Retry reads freely. Retry writes only with an idempotency key, or after checking whether the first attempt went through.
 
 **Key consideration:** MCP is a protocol for tool integration, not a separate architectural layer. It belongs here alongside function calling and other tool interfaces.
 
@@ -309,11 +343,16 @@ Response: Your order shipped on Dec 20. Tracking: ABC123
 A coordinator agent breaks the task apart and delegates to specialists:
 
 ```
-Coordinator → Research Agent (gather data)
-            → Analysis Agent (process data)
-            → Writing Agent (generate report)
-            → Review Agent (check quality)
+Coordinator → Research Agent A (topic 1) ─┐
+            → Research Agent B (topic 2) ─┼→ Coordinator writes the report → Review Agent
+            → Research Agent C (topic 3) ─┘
 ```
+
+**When it helps:** subtasks are independent and mostly read-only (research, search, review), or they produce a lot of text that the coordinator does not need to see. Each sub-agent works in a clean context and returns a short summary.
+
+**When it hurts:** subtasks depend on each other or edit the same thing. Agents that cannot see each other's decisions make conflicting ones. Cost also rises: Anthropic [reported](https://www.anthropic.com/engineering/multi-agent-research-system) that its agents used about 4 times the tokens of a chat, and its multi-agent systems about 15 times.
+
+**Rules of thumb:** start with one agent. Give each sub-agent a goal, an output format, the tools it may use, and clear boundaries. Keep writes in one agent.
 
 ### Human-in-the-Loop
 
@@ -325,15 +364,31 @@ Agent: I'm about to delete 1,500 records from the production database.
        Approve? [Yes / No / Modify]
 ```
 
+Approve the exact call, not the general idea. If the arguments change after approval, ask again. Keep approvals rare enough that people still read them.
+
+### Long-Running Tasks
+
+Work that outlasts one context window or one process needs state outside the model:
+
+- **Save progress as you go.** Record finished steps and tool results so that a crash resumes from the last step instead of repeating side effects.
+- **Keep notes the next session can use.** A task list with pass or fail status, a short progress log, and version control work well.
+- **Do one piece at a time** and leave the work in a clean state after each one.
+- **Verify end to end** before marking a piece done. Do not rely on the agent's own claim that it finished.
+
 ---
 
 ## Anti-Patterns
 
 | Anti-Pattern | Problem | Fix |
 |---|---|---|
+| Agent by default | A loop is used where one call or a fixed workflow would do | Start with the [simplest design](#do-you-need-an-agent) |
 | Infinite loops | Agent retries the same failing action forever | Set max iterations, detect repeated failures, change strategy after 2 attempts |
 | Over-planning | Agent spends more time planning than executing | Use lightweight plans, re-plan adaptively |
 | Blind tool calling | Agent calls tools without checking if the result makes sense | Always evaluate results in the Observe step |
 | Memory bloat | Stuffing everything into context | Summarize old context, use retrieval over stuffing |
+| Unsafe retries | A timed-out write is repeated and applied twice | Retry only idempotent actions, otherwise check state first |
+| Too many overlapping tools | The model picks the wrong one | Offer a small set of distinct tools |
+| Treating cut-off output as final | A truncated or refused turn is returned as the answer | Check why the model stopped before using its output |
+| Outdated scaffolding | Workarounds for an older model hold back a newer one | Re-test each workaround on every model upgrade, and delete those that no longer help |
 | Safety as afterthought | Only checking safety at input | Apply guardrails at every stage |
 | Single point of failure | No fallback when a tool or API is unavailable | Build retry, fallback, and graceful degradation into the Act step |

@@ -18,8 +18,11 @@
 - [Harness Engineering Patterns](#harness-engineering-patterns)
   - [Orchestration Loop](#orchestration-loop)
   - [Tool Registry](#tool-registry)
+  - [Tool Design](#tool-design)
   - [Model Router](#model-router)
   - [Context Window Manager](#context-window-manager)
+  - [Prompt Caching](#prompt-caching)
+  - [Durable Execution](#durable-execution)
   - [Circuit Breaker](#circuit-breaker)
 - [Harness Maturity Model](#harness-maturity-model)
 - [Common Frameworks & Tools](#common-frameworks--tools)
@@ -79,7 +82,7 @@ pie title Engineering Effort Distribution (illustrative rule of thumb, not measu
 | **Memory retrieval** | Deciding what's relevant | Indexing, embedding, storage, retrieval pipelines, context window packing |
 | **Safety** | Following system instructions | Input/output filters, rate limits, approval gates, audit logs |
 | **Multi-step execution** | Generating the next step | Loop control, termination conditions, error recovery, re-planning |
-| **Multi-agent coordination** | — | Delegation, message passing, result aggregation, shared memory |
+| **Multi-agent coordination** | Splitting work, writing sub-agent instructions | Delegation, message passing, result aggregation, shared memory |
 | **Cost control** | — | Model routing, token budgets, caching, batch processing |
 
 ---
@@ -192,16 +195,16 @@ Controls how the model is invoked — not what it thinks, but how you ask it to 
 | Strategy Selector | Choose reasoning approach (CoT, ReAct, direct) | Rule-based or classifier |
 | Model Router | Pick which model to use based on task complexity | Custom router, LLM-as-judge |
 | Token Budget Enforcer | Cap input/output tokens, truncate context if needed | Token counters, context window packers |
-| Response Parser | Extract structured output from model response | JSON parsing, regex, function call extraction |
+| Response Parser | Extract structured output from model response, and check why the model stopped | Provider structured outputs or strict tool schemas first, JSON parsing as a fallback |
 
 **Harness code example (pseudo):**
 ```python
 def reason(request: EnrichedRequest) -> ReasoningResult:
     # Harness: select strategy
-    strategy = strategy_selector.pick(request)  # "direct" | "cot" | "react"
+    strategy = strategy_selector.pick(request)  # "direct" | "react", plus an effort level
 
     # Harness: select model
-    model = model_router.route(request, strategy)  # opus | sonnet | haiku
+    model = model_router.route(request, strategy)  # small | balanced | frontier
 
     # Harness: build prompt
     prompt = prompt_builder.build(
@@ -255,11 +258,17 @@ def act(action: PlannedAction) -> ActionResult:
     # Harness: validate arguments
     validated_args = schema_validator.validate(action.args, tool.input_schema)
 
-    # Harness: get credentials
+    # Harness: approval covers these exact arguments
+    if tool.requires_approval and not approvals.granted(tool.name, validated_args):
+        return ActionResult.denied("needs human approval")
+
+    # Harness: get credentials (never shown to the model)
     credentials = auth_manager.get_credentials(tool.auth_config)
 
-    # Harness: execute with retry and circuit breaker
-    for attempt in retry_handler.attempts(max=3, backoff="exponential"):
+    # Harness: repeat only what is safe to repeat
+    max_attempts = 3 if tool.read_only or tool.idempotent else 1
+
+    for attempt in range(max_attempts):
         if circuit_breaker.is_open(tool.name):
             return fallback_handler.handle(action)
 
@@ -270,14 +279,22 @@ def act(action: PlannedAction) -> ActionResult:
                 credentials=credentials,
                 timeout=timeout_manager.get_timeout(tool.name)
             )
+            circuit_breaker.record_success(tool.name)
             # Harness: normalize result
             return result_normalizer.normalize(result, tool.output_schema)
 
-        except TransientError as e:
-            attempt.retry(e)
-        except PermanentError as e:
+        except TransientError:
+            # Outages show up as transient errors, so these must trip the breaker
             circuit_breaker.record_failure(tool.name)
-            return fallback_handler.handle(action, error=e)
+            if attempt + 1 < max_attempts:
+                sleep(backoff_with_jitter(attempt))
+        except PermanentError as e:
+            # Bad input or missing permission: the tool is healthy, so tell the model
+            return ActionResult.error(e)
+
+    if max_attempts == 1:
+        return ActionResult.error("outcome unknown: check state before trying again")
+    return fallback_handler.handle(action)
 ```
 
 ### Observe Harness
@@ -295,27 +312,22 @@ Controls the agent's self-awareness — when to continue, when to stop, when to 
 **Harness code example (pseudo):**
 ```python
 def observe(result: ActionResult, goal: Goal, state: LoopState) -> Decision:
-    # Harness: check termination conditions
-    if state.iterations >= MAX_ITERATIONS:
-        return Decision.TERMINATE_MAX_LOOPS
-
-    if state.total_cost >= COST_BUDGET:
-        return Decision.TERMINATE_BUDGET
-
-    # Harness: evaluate result
-    evaluation = result_evaluator.evaluate(result, goal)
-
-    if evaluation.goal_met:
+    # Harness: evaluate the result first, so a success on the last step still counts
+    if result_evaluator.evaluate(result, goal).goal_met:
         return Decision.RESPOND
+
+    # Harness: check hard limits (the loop itself counts iterations)
+    if state.total_cost >= COST_BUDGET or state.elapsed >= TIME_BUDGET:
+        return Decision.TERMINATE
 
     # Harness: detect stuck state
     if stuck_detector.is_stuck(state.recent_actions):
-        return Decision.REPLAN_NEW_STRATEGY
+        return Decision.REPLAN
 
-    # Harness: continue loop
-    state.iterations += 1
-    return Decision.LOOP_BACK_TO_REASON
+    return Decision.CONTINUE
 ```
+
+In a simple tool-calling loop you do not need a separate evaluator. The model sees the tool result and either calls another tool or answers. Add an evaluator when you have a check the model cannot talk its way past, such as tests, a schema, or a database lookup.
 
 ### Respond Harness
 
@@ -429,9 +441,13 @@ def run_agent(input: str, max_iterations: int = 10) -> str:
     # Perceive (once)
     request = perceive(state.input)
 
-    while state.iterations < max_iterations:
+    for state.iteration in range(max_iterations):
         # Reason
         reasoning = reason(request, state)
+
+        # Cut off or refused: not an answer, and any tool call in it may be incomplete
+        if not reasoning.finished_normally:
+            return respond_with_partial(state, reason=reasoning.stop_reason)
 
         # Short-circuit for simple tasks
         if reasoning.can_respond_directly:
@@ -446,23 +462,24 @@ def run_agent(input: str, max_iterations: int = 10) -> str:
         # Act
         for action in plan.next_actions():
             result = act(action)
-            state.record_action(result)
+            state.record_action(action, result)  # save before moving on
 
             # Observe
             decision = observe(result, state.goal, state)
 
             if decision == Decision.RESPOND:
                 return respond(result, state)
-            elif decision == Decision.REPLAN:
-                break  # Exit action loop, re-plan
-            elif decision == Decision.TERMINATE:
-                return respond_with_partial(state)
-
-        state.iterations += 1
+            if decision == Decision.TERMINATE:
+                return respond_with_partial(state, reason="budget")
+            if decision == Decision.REPLAN:
+                break  # exit the action loop and reason again
+            # Decision.CONTINUE: next action
 
     # Max iterations reached
-    return respond_with_timeout(state)
+    return respond_with_partial(state, reason="max_iterations")
 ```
+
+For a version that runs, see the [example agent](../examples/README.md).
 
 ### Tool Registry
 
@@ -480,6 +497,8 @@ class ToolRegistry:
             auth_config=tool.auth_config,
             rate_limit=tool.rate_limit,
             timeout=tool.timeout,
+            read_only=tool.read_only,
+            idempotent=tool.idempotent,  # safe to retry?
             requires_approval=tool.is_destructive,
             description=tool.description  # For model to understand when to use
         )
@@ -489,52 +508,89 @@ class ToolRegistry:
         return [entry.to_function_schema() for entry in self.tools.values()]
 ```
 
+### Tool Design
+
+Tool definitions are prompts. The model chooses tools by name, description, and schema, so unclear tools cause wrong calls that no amount of loop logic fixes.
+
+- **Offer few, distinct tools.** If a person cannot say which of two tools fits, the model cannot either.
+- **Build around tasks, not endpoints.** One `schedule_meeting` tool beats `list_users`, `list_events`, and `create_event`.
+- **Name things plainly.** Use `customer_id`, not `id`. Group related tools with a prefix, such as `orders_search` and `orders_refund`.
+- **Return what the next step needs.** Prefer readable fields over raw identifiers. Paginate, filter, or truncate long results, and say when you did.
+- **Write errors that help.** "`date` must be YYYY-MM-DD, got 12/25" lets the model fix the call. A stack trace does not.
+- **Give risky actions their own tool.** A typed `send_email` tool can be gated and logged. The same action inside a general shell tool is hard to spot.
+- **Load large tool sets on demand.** With dozens of tools, let the agent search for the ones it needs instead of sending every schema each time.
+
+Improve tools the way you improve prompts: run realistic tasks, read the transcripts, and fix what confused the model.
+
 ### Model Router
 
-Route requests to different models based on task characteristics.
+Route requests to different models based on task characteristics. Measure one model at a lower effort setting before you build a router. It is simpler, and it keeps the prompt cache, which is lost when a conversation changes models. If you do route, do it per task or per sub-agent, not in the middle of a conversation.
 
 ```mermaid
 flowchart TD
     REQ["Incoming Request"] --> CLASSIFIER["Complexity Classifier<br/>(fast model)"]
-    CLASSIFIER -->|"Simple"| FAST["Haiku / Flash<br/>💲"]
-    CLASSIFIER -->|"Medium"| MID["Sonnet / GPT-4o<br/>💲💲💲"]
-    CLASSIFIER -->|"Complex"| FRONTIER["Opus / o3<br/>💲💲💲💲💲"]
-    CLASSIFIER -->|"Code-heavy"| CODE["Sonnet / GPT-4o<br/>💲💲💲"]
-    CLASSIFIER -->|"Large context"| CONTEXT["Gemini 2.5 Pro<br/>💲💲💲💲"]
+    CLASSIFIER -->|"Simple"| FAST["Small model"]
+    CLASSIFIER -->|"Medium"| MID["Balanced model"]
+    CLASSIFIER -->|"Complex"| FRONTIER["Frontier model"]
 
     style CLASSIFIER fill:#e94560,stroke:#e94560,color:#fff
     style FAST fill:#27ae60,stroke:#27ae60,color:#fff
     style MID fill:#f39c12,stroke:#f39c12,color:#fff
     style FRONTIER fill:#e74c3c,stroke:#e74c3c,color:#fff
-    style CODE fill:#0f3460,stroke:#0f3460,color:#fff
-    style CONTEXT fill:#533483,stroke:#533483,color:#fff
 ```
+
+See [Model Selection](models.md) for current models in each tier.
 
 ### Context Window Manager
 
 The most underappreciated harness component. Manages what goes into the model's finite context.
 
+Aim for the smallest set of high-value tokens that lets the model do the next step. Recall drops as the window fills, so set your own budget well below the model's limit. An illustrative split:
+
 ```
-Context Window Budget: 128,000 tokens
-├── System Prompt:              2,000 tokens (fixed)
-├── Tool Schemas:               3,000 tokens (fixed)
-├── Retrieved Context (RAG):   15,000 tokens (dynamic)
-├── Conversation History:      10,000 tokens (sliding window)
-├── Current Request:            1,000 tokens (dynamic)
-├── Scratchpad / Chain-of-Thought: 5,000 tokens (dynamic)
-└── Reserved for Output:       10,000 tokens (reserved)
-                               ───────
-                        Used:  46,000 / 128,000
-                     Remaining: 82,000 (buffer for long responses)
+Working budget: 100,000 tokens (your choice, not the model's maximum)
+├── System prompt:               2,000  (fixed, cached)
+├── Tool schemas:                3,000  (fixed, cached)
+├── Retrieved context:          15,000  (dynamic)
+├── History and tool results:   50,000  (grows, so compact it)
+├── Current request:             1,000  (dynamic)
+└── Reserved for output:        16,000  (includes reasoning tokens on many models)
+                                ───────
+                         Used:  87,000   Headroom: 13,000
 ```
 
-**Strategies when budget is tight:**
-1. **Summarize** old conversation turns instead of including raw text
-2. **Truncate** retrieved context to most relevant chunks
-3. **Drop** tool schemas for tools unlikely to be needed
-4. **Compress** scratchpad by keeping only key conclusions
-5. **Upgrade** to a larger-context model (Gemini 2.5 Pro at 1M tokens)
+**Strategies, roughly in the order to try them:**
+1. **Load just in time.** Keep file paths, IDs, and queries in context, and fetch the content with a tool when it is needed
+2. **Clear old tool results.** They are usually the largest and least useful part of a long history
+3. **Keep notes outside the window.** Write decisions and progress to a file or store, and read them back later
+4. **Compact.** Summarize the conversation and continue from the summary. Keep decisions, open problems, and exact identifiers
+5. **Isolate.** Give a noisy subtask to a sub-agent that returns only a short summary
+6. **Load fewer tools.** Decide the tool set at the start, or use on-demand tool search
 
+A larger window postpones the problem. It does not solve it.
+
+### Prompt Caching
+
+An agent resends its whole history on every step, so caching is often the largest cost and latency saving available. Providers match caches on an exact prefix, and any change invalidates everything after it.
+
+- Put stable content first: tool schemas, then the system prompt, then the conversation.
+- Append to history. Do not edit or reorder earlier turns, except when you compact on purpose.
+- Keep timestamps, request IDs, and other changing values out of the system prompt.
+- Serialize tools in a fixed order, and do not add or remove them mid-conversation.
+- Track the cache hit rate. If it is near zero across steps, something in the prefix is changing.
+
+### Durable Execution
+
+An in-memory loop loses everything when the process restarts. For tasks that run longer than a request, or that wait for a human:
+
+- **Checkpoint after every step.** Store the history, the plan, and each tool result.
+- **Record intent before a write, and the result after it.** On resume, you can then tell "never started" from "outcome unknown".
+- **Send idempotency keys** on writes, derived from the task and step, so that a replay is harmless.
+- **Release resources while waiting for approval.** Save the pending call, stop, and resume when the answer arrives.
+
+A workflow engine or a framework with checkpointing gives you most of this. Build it yourself only for simple cases.
+
+### Circuit Breaker
 ### Circuit Breaker
 
 Prevents cascading failures when a tool is down.
@@ -563,14 +619,14 @@ Where does your agent harness sit today?
 
 | Level | Name | Characteristics | Typical Setup |
 |---|---|---|---|
-| **L0** | Script | Single LLM call, no loop, no tools | `openai.chat.completions.create()` and that's it |
+| **L0** | Script | Single LLM call, no loop, no tools | One API call and that's it |
 | **L1** | Basic Agent | Simple loop, 1-3 tools, conversation memory | LangChain/CrewAI quickstart, single model |
 | **L2** | Production Agent | Retry logic, error handling, observability, safety filters | Custom harness or mature framework, CI/CD, monitoring |
 | **L3** | Multi-Model Agent | Model routing, context management, cost optimization | Router + multiple models, budget controls, caching |
 | **L4** | Multi-Agent System | Agent delegation, shared memory, coordinated planning | Orchestrator + specialists, graph DB, shared state |
-| **L5** | Autonomous Platform | Self-improving, auto-scaling, self-healing, human oversight | Full MLOps, A/B testing, continuous evaluation, guardrail tuning |
+| **L5** | Autonomous Platform | Continuously evaluated, auto-scaling, self-healing, human oversight | Full MLOps, A/B testing, continuous evaluation, guardrail tuning |
 
-**Most teams are at L1-L2.** The jump from L1 to L2 is where harness engineering becomes critical — that's when agents move from demos to production.
+**Higher is not better.** The levels describe complexity, not quality. A well-tested L2 agent is the right end point for many products. Move up only when an evaluation shows the current level is the limit. The jump from L1 to L2 is where harness engineering becomes critical, because that is when agents move from demos to production.
 
 ---
 
@@ -582,13 +638,15 @@ These frameworks provide pre-built harness components. You can use them or build
 |---|---|---|---|
 | **LangChain / LangGraph** | Full harness | Rich tool ecosystem, graph-based flows | Complex multi-step agents, rapid prototyping |
 | **CrewAI** | Multi-agent | Easy agent delegation, role-based agents | Multi-agent workflows |
-| **AutoGen** | Multi-agent | Conversational agents, group chat patterns | Research, collaborative agent systems |
-| **Semantic Kernel** | Enterprise harness | .NET/Python, Microsoft ecosystem integration | Enterprise agents on Azure |
+| **Microsoft Agent Framework** | Enterprise harness | .NET/Python, successor to AutoGen and Semantic Kernel | Enterprise agents on Azure |
+| **Provider agent SDKs** (Claude Agent SDK, OpenAI Agents SDK, Google ADK) | Full harness | Maintained by the model provider, built-in loop and tools | Teams committed mainly to one provider |
 | **Haystack** | RAG-focused | Strong retrieval pipelines, modular | Search and QA agents |
 | **LlamaIndex** | RAG-focused | Data connectors, indexing strategies | Knowledge-heavy agents |
 | **Vercel AI SDK** | Frontend harness | Streaming, React integration, edge-ready | Web-based agent UIs |
 | **MCP (Model Context Protocol)** | Tool standard | Universal tool connection protocol | Standardizing tool integration across agents |
 | **OpenTelemetry + LangSmith** | Observability | Tracing, evaluation, debugging | Production monitoring and debugging |
+
+> **AutoGen:** its repository says it is no longer maintained by Microsoft and points to Microsoft Agent Framework. Do not start new projects on it.
 
 **Build vs buy decision:**
 - **Use a framework** when: prototyping, standard patterns, small team, speed matters
@@ -598,49 +656,52 @@ These frameworks provide pre-built harness components. You can use them or build
 
 ## Building Your Own Harness — Checklist
 
-A practical checklist for building a production-grade agent harness.
+A practical checklist for building a production-grade agent harness. The order matters more than the pace. Evaluation and approval gates come first, because they are hard to add later and everything after them depends on them. Skip phases 4 to 6 until you have evidence that you need them.
 
-### Phase 1: Foundation (Week 1)
-- [ ] Orchestration loop with max iteration limit
-- [ ] Single model integration with prompt template
-- [ ] 2-3 tool integrations with basic error handling
-- [ ] Conversation history (session-scoped)
-- [ ] Basic input/output logging
+### Phase 1: Foundation
+- [ ] Confirmed that a single call or a workflow is not enough ([decision guide](architecture.md#do-you-need-an-agent))
+- [ ] Orchestration loop with iteration, time, and token limits
+- [ ] Single model integration, with the stop reason checked on every response
+- [ ] 2-3 well-described tools with argument validation and helpful errors
+- [ ] Human approval gate for destructive actions, denied by default
+- [ ] Least-privilege credentials, kept out of prompts and logs
+- [ ] A trace of every model call and tool call
+- [ ] 20 or more realistic test cases with a recorded baseline ([Evaluation](evaluation.md))
 
-### Phase 2: Reliability (Week 2-3)
-- [ ] Retry with exponential backoff for tool calls
+### Phase 2: Reliability
+- [ ] Retry with exponential backoff, for reads and idempotent writes only
 - [ ] Timeout enforcement per tool
 - [ ] Circuit breaker for external dependencies
 - [ ] Fallback responses when tools fail
 - [ ] Stuck detection (repeated identical actions)
-- [ ] Input validation and sanitization
+- [ ] Checkpoints and resume for long or interruptible tasks
+- [ ] Prompt caching, with the hit rate tracked
 
-### Phase 3: Safety (Week 3-4)
-- [ ] Input content filter (prompt injection, unsafe content)
-- [ ] Output content filter (PII, hallucination flags)
-- [ ] Human approval gate for destructive actions
+### Phase 3: Safety in Depth
+- [ ] Review against the [threat model](security.md), including untrusted tool results
+- [ ] Input and output filters as a second layer
 - [ ] Rate limiting per user/session
-- [ ] Audit logging for all tool calls and decisions
+- [ ] Tamper-resistant audit log and a kill switch
+- [ ] Adversarial test cases in the evaluation set
 
-### Phase 4: Memory (Week 4-5)
-- [ ] Vector store for long-term knowledge retrieval
-- [ ] Context window packer with priority-based truncation
-- [ ] Conversation summarization for long sessions
-- [ ] Memory writeback after task completion
+### Phase 4: Memory and Context
+- [ ] Clearing of old tool results, and compaction for long sessions
+- [ ] Notes or files that persist across sessions
+- [ ] Retrieval over your own content. Start with plain search, and add a vector store if recall is not good enough
+- [ ] Validated memory writeback, isolated per user or tenant
 
-### Phase 5: Optimization (Week 5-8)
-- [ ] Model router (cheap model for simple tasks, frontier for complex)
-- [ ] Token usage tracking and cost dashboard
-- [ ] Caching layer for repeated tool calls and embeddings
-- [ ] Latency monitoring and optimization
-- [ ] A/B testing framework for prompt variants
+### Phase 5: Optimization
+- [ ] Token usage and cost per completed task on a dashboard
+- [ ] Effort settings tuned per route
+- [ ] Model router, if one model at lower effort is not enough
+- [ ] Caching for repeated tool calls and embeddings
+- [ ] A/B testing for prompt and model changes
 
-### Phase 6: Scale (Ongoing)
-- [ ] Multi-agent delegation and coordination
-- [ ] Shared memory across agents
+### Phase 6: Scale
+- [ ] Sub-agents for independent, read-heavy work
 - [ ] Auto-scaling based on load
-- [ ] Continuous evaluation pipeline
-- [ ] Self-healing (auto-restart, auto-fallback on degradation)
+- [ ] Continuous evaluation on production samples
+- [ ] Automatic restart and fallback on degradation
 
 ---
 

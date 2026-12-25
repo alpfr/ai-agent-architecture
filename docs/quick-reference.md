@@ -5,14 +5,22 @@ A one-page cheat sheet.
 ## The Loop
 
 ```
-📥 Perceive → ⚙️ Reason → 📋 Plan → 🔧 Act → 🔍 Observe ──┐
-     ▲                                                        │
-     └────────────── (goal not met? loop back) ───────────────┘
-                            │
-                      (goal met?)
-                            │
-                       📤 Respond
+📥 Perceive → ⚙️ Reason → 📋 Plan → 🔧 Act → 🔍 Observe → (goal met) → 📤 Respond
+                 ▲  │                              │              ▲
+                 │  └──────── (simple task) ───────┼──────────────┘
+                 └──────── (goal not met) ─────────┘
 ```
+
+These are responsibilities, not separate model calls. A plain tool-calling loop covers most of them.
+
+## Do You Need an Agent?
+
+| If... | Use |
+|---|---|
+| One transformation of given input | A single model call |
+| You can write the steps down in advance | A workflow |
+| The steps depend on what is found along the way | A single agent |
+| Subtasks are independent and too big for one context | Multiple agents |
 
 ## Cross-Cutting Layers
 
@@ -38,9 +46,10 @@ A one-page cheat sheet.
 | Strategy | When to Use | How It Works |
 |---|---|---|
 | **Direct** | Simple factual questions | Answer immediately, no planning |
-| **Chain of Thought** | Multi-step reasoning | Think step-by-step, then answer |
+| **Built-in reasoning** | Multi-step problems on current models | Raise or lower the effort setting |
+| **Chain of Thought** | Models without built-in reasoning | Prompt to think step by step, then answer |
 | **ReAct** | Tasks needing external data | Alternate: Thought → Action → Observation |
-| **Tree of Thought** | Ambiguous problems | Explore multiple reasoning paths |
+| **Tree of Thought** | Search-like problems (costly) | Explore multiple reasoning paths |
 | **Reflection** | High-stakes outputs | Generate → Critique → Revise |
 
 ## Memory Types
@@ -55,10 +64,12 @@ A one-page cheat sheet.
 ## Error Handling Playbook
 
 ```
-Transient error     → Retry with backoff (max 3 attempts)
+Transient error     → Retry with backoff (max 3 attempts), reads and idempotent writes only
+Write timed out     → Check whether it went through before trying again
 Tool unavailable    → Fallback to alternative tool
 Permission denied   → Escalate to user
 Repeated failure    → Change strategy entirely
+Cut-off or refusal  → Not an answer: do not run its tool calls or return its text
 Unknown error       → Log, return partial result, notify
 ```
 
@@ -83,20 +94,30 @@ Full detail: [Harness Engineering](harness-engineering.md).
 | L4 | Multi-agent system | Delegation, shared memory |
 | L5 | Autonomous platform | Continuous evaluation, self-healing, human oversight |
 
+Higher means more complex, not better.
+
 ## Model Tier by Task
 
-| Task complexity | Tier | Examples (verify current names) |
-|---|---|---|
-| Simple: routing, classification, extraction | Small and fast | Claude Haiku, GPT-4o mini, Gemini Flash |
-| Medium: Q&A, summarization, single-tool use | Balanced | Claude Sonnet, GPT-4o, Llama 70B |
-| Complex: multi-step planning, multi-tool | Frontier | Claude Opus, o-series, Gemini Pro |
+| Task complexity | Tier |
+|---|---|
+| Simple: routing, classification, extraction | Small |
+| Medium: Q&A, summarization, most tool-using agents | Balanced |
+| Complex: long multi-step work, hard reasoning | Frontier |
 
-Model names, prices, and context windows change often. Check each provider's documentation. See [Model Selection](models.md) and [Use Cases](use-cases.md).
+Current model names and prices are in [Model Selection](models.md). Start with one model, and tune its effort setting before you add a router.
+
+## Context and Cost
+
+- Keep the prompt prefix stable (tools, system prompt, history) so that caching works
+- Load content just in time, and clear old tool results
+- Compare cost per completed task, not per token
 
 ## Anti-Patterns to Avoid
 
 | Don't | Do Instead |
 |---|---|
+| Build an agent when a workflow would do | Start with the simplest design |
+| Retry every failed call | Retry only what is safe to repeat |
 | Loop forever on failures | Set max iterations, change strategy after 2 attempts |
 | Over-plan simple tasks | Direct response for simple questions |
 | Call tools without checking results | Always evaluate in the Observe step |

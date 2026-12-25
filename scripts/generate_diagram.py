@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate AI Agent Architecture flow diagram as PNG and SVG images."""
+"""Generate AI Agent Architecture flow diagram as a PNG image."""
 
 from PIL import Image, ImageDraw, ImageFont
 import os

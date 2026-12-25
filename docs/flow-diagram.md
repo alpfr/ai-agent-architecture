@@ -136,7 +136,10 @@ flowchart LR
 ```mermaid
 flowchart TD
     A["Action fails"] --> B{"Error type"}
-    B -->|Transient| C["Retry with backoff"]
+    B -->|Transient| T{"Safe to repeat?<br/>(read or idempotent)"}
+    T -->|Yes| C["Retry with backoff"]
+    T -->|No| V["Check whether the<br/>action went through"]
+    V --> L
     B -->|Tool unavailable| D["Fallback to alternative tool"]
     B -->|Permission denied| E["Escalate to user"]
     B -->|Unknown| F["Log & change strategy"]
@@ -157,6 +160,7 @@ flowchart TD
     style A fill:#e74c3c,stroke:#c0392b,color:#fff
     style B fill:#e94560,stroke:#e94560,color:#fff
     style G fill:#e94560,stroke:#e94560,color:#fff
+    style T fill:#e94560,stroke:#e94560,color:#fff
     style I fill:#e94560,stroke:#e94560,color:#fff
     style L fill:#27ae60,stroke:#27ae60,color:#fff
 ```
@@ -171,17 +175,17 @@ flowchart TD
 
     subgraph DELEGATE ["Parallel Delegation"]
         direction LR
-        AG1["🔍 Research<br/>Agent"]
-        AG2["📊 Analysis<br/>Agent"]
-        AG3["✍️ Writing<br/>Agent"]
+        AG1["🔍 Research agent<br/>(topic 1)"]
+        AG2["🔍 Research agent<br/>(topic 2)"]
+        AG3["🔍 Research agent<br/>(topic 3)"]
     end
 
-    AG1 --> COLLECT["Collect results"]
-    AG2 --> COLLECT
-    AG3 --> COLLECT
+    AG1 -->|"summary"| COLLECT["Coordinator combines results<br/>and writes the draft"]
+    AG2 -->|"summary"| COLLECT
+    AG3 -->|"summary"| COLLECT
     COLLECT --> REVIEW["🔎 Review Agent"]
-    REVIEW --> COORD
-    COORD --> FINAL["Final Response"]
+    REVIEW -->|"Gaps found"| COORD
+    REVIEW -->|"Approved"| FINAL["Final Response"]
 
     style USER fill:#2d3436,stroke:#636e72,color:#fff
     style COORD fill:#0f3460,stroke:#0f3460,color:#fff
@@ -189,6 +193,8 @@ flowchart TD
     style REVIEW fill:#e94560,stroke:#e94560,color:#fff
     style FINAL fill:#27ae60,stroke:#27ae60,color:#fff
 ```
+
+Only independent subtasks run in parallel. Work that depends on earlier results, such as writing the report, stays with the coordinator. See [when multi-agent helps](architecture.md#multi-agent-delegation).
 
 ## Reasoning Strategies
 
@@ -247,7 +253,7 @@ flowchart TD
     SMALL --> CHECK["Result check<br/>(small model)"]
     MID --> CHECK
     BIG --> CHECK
-    CHECK -->|"Not done"| ROUTER
+    CHECK -->|"Failed"| BIG
     CHECK -->|"Done"| RESP["Respond"]
 
     style ROUTER fill:#e94560,stroke:#e94560,color:#fff
@@ -255,3 +261,5 @@ flowchart TD
     style MID fill:#f39c12,stroke:#f39c12,color:#fff
     style BIG fill:#e74c3c,stroke:#e74c3c,color:#fff
 ```
+
+A failed check moves the task up to the frontier model instead of back to the router, which would likely make the same choice again. Cap the number of attempts. Most agents should start with one model. See [Using More Than One Model](models.md#using-more-than-one-model).

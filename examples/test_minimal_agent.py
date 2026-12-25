@@ -1,12 +1,13 @@
 import os
 import sys
 import unittest
+from types import SimpleNamespace as NS
 
 sys.path.insert(0, os.path.dirname(__file__))
 
 from minimal_agent import (  # noqa: E402
-    Agent, Final, Limits, ScriptedModel, Tool, ToolCall, ToolRegistry,
-    TransientError, calculator, default_registry,
+    Agent, AnthropicModel, Final, Incomplete, Limits, ScriptedModel, Tool, ToolCall,
+    ToolCalls, ToolRegistry, TransientError, calculator, check_args, default_registry,
 )
 
 FAST = Limits(backoff_seconds=0)
@@ -57,6 +58,30 @@ class LoopTests(unittest.TestCase):
         agent = make_agent([call] * 5)
         self.assertIn("repeated the same tool call", agent.run("go"))
 
+    def test_parallel_calls_all_run(self):
+        seen = {}
+
+        class Spy:
+            n = 0
+
+            def decide(self, history, tools):
+                self.n += 1
+                if self.n == 1:
+                    return ToolCalls([ToolCall("a", "calculator", {"expression": "1 + 1"}),
+                                      ToolCall("b", "calculator", {"expression": "2 + 2"})])
+                seen["results"] = [(h["id"], h["result"]) for h in history if h["role"] == "tool"]
+                return Final("done")
+
+        Agent(Spy(), default_registry(), limits=FAST).run("go")
+        self.assertEqual(seen["results"], [("a", "2"), ("b", "4")])
+
+    def test_incomplete_turn_is_not_an_answer(self):
+        self.assertIn("did not finish", make_agent([Incomplete("max_tokens")]).run("go"))
+
+    def test_time_limit_stops_the_loop(self):
+        agent = make_agent([Final("never")], limits=Limits(max_seconds=0))
+        self.assertIn("time limit", agent.run("go"))
+
 
 class ToolTests(unittest.TestCase):
     def test_unknown_tool_returns_error_and_loop_continues(self):
@@ -96,6 +121,40 @@ class ToolTests(unittest.TestCase):
         agent.run("go")
         self.assertEqual(state["n"], 3)
 
+    def _failing_write(self, **kwargs):
+        state = {"n": 0}
+
+        def write():
+            state["n"] += 1
+            raise TransientError("timeout")
+
+        reg = ToolRegistry()
+        reg.register(Tool("write", "write", {"type": "object", "properties": {}}, write,
+                          destructive=True, **kwargs))
+        make_agent([ToolCall("1", "write", {}), Final("done")], registry=reg,
+                   approve=lambda name, args: True).run("go")
+        return state["n"]
+
+    def test_destructive_tool_is_not_retried(self):
+        self.assertEqual(self._failing_write(), 1)
+
+    def test_idempotent_destructive_tool_is_retried(self):
+        self.assertEqual(self._failing_write(idempotent=True), 3)
+
+    def test_malformed_call_never_reaches_the_approver(self):
+        asked = []
+        agent = make_agent([ToolCall("1", "delete_record", {"record_id": 9}), Final("ok")],
+                           approve=lambda name, args: asked.append(name) or True)
+        agent.run("go")
+        self.assertEqual(asked, [])
+
+    def test_check_args(self):
+        schema = {"properties": {"n": {"type": "integer"}, "s": {"type": "string"}}, "required": ["n"]}
+        self.assertEqual(check_args(schema, {"n": 1, "s": "x"}), [])
+        self.assertEqual(len(check_args(schema, {})), 1)
+        self.assertEqual(len(check_args(schema, {"n": True})), 1)
+        self.assertEqual(len(check_args(schema, {"n": 1, "extra": 1})), 1)
+
     def test_long_results_are_truncated(self):
         reg = ToolRegistry()
         reg.register(Tool("big", "big", {"type": "object", "properties": {}}, lambda: "x" * 5000))
@@ -114,6 +173,40 @@ class ToolTests(unittest.TestCase):
         Agent(Spy(), reg, limits=Limits(max_result_chars=100, backoff_seconds=0)).run("go")
         self.assertTrue(captured["result"].endswith("...[truncated]"))
         self.assertLess(len(captured["result"]), 130)
+
+
+class AnthropicAdapterTests(unittest.TestCase):
+    """Checks the message mapping with a fake client. No network."""
+
+    def _run(self, *responses):
+        requests, queue = [], list(responses)
+
+        def create(**kwargs):
+            requests.append(kwargs)
+            return queue.pop(0)
+
+        model = AnthropicModel("test-model", client=NS(messages=NS(create=create)))
+        return Agent(model, default_registry(), limits=FAST).run("go"), requests
+
+    def test_parallel_results_return_in_one_message_with_blocks_intact(self):
+        content = [NS(type="thinking", thinking="", signature="sig"),
+                   NS(type="tool_use", id="a", name="calculator", input={"expression": "1 + 1"}),
+                   NS(type="tool_use", id="b", name="calculator", input={})]
+        answer, requests = self._run(
+            NS(stop_reason="tool_use", content=content),
+            NS(stop_reason="end_turn", content=[NS(type="text", text="done")]))
+        self.assertEqual(answer, "done")
+        user, assistant, results = requests[1]["messages"]
+        self.assertEqual([user["role"], assistant["role"], results["role"]], ["user", "assistant", "user"])
+        self.assertIs(assistant["content"], content)
+        self.assertEqual([(b["tool_use_id"], b["is_error"]) for b in results["content"]],
+                         [("a", False), ("b", True)])
+
+    def test_cut_off_or_refused_turns_are_not_answers(self):
+        for reason in ("max_tokens", "refusal"):
+            answer, _ = self._run(NS(stop_reason=reason, content=[NS(type="text", text="partial")]))
+            self.assertIn(reason, answer)
+            self.assertNotIn("partial", answer)
 
 
 class CalculatorTests(unittest.TestCase):
