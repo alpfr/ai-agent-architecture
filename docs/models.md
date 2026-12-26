@@ -1,6 +1,6 @@
 # AI Agent Architecture — Model Selection
 
-> **This is the only file in the repository that names specific models.** The other documents refer to tiers (small, balanced, frontier), so this is the one file to update when models change. Names, prices, and context windows were checked against provider pages on **2026-12-25**. Re-check them at the [sources](#sources) before you choose, and test candidates on your own tasks.
+> **This is the only file in the repository that names specific models.** The other documents refer to tiers (small, balanced, frontier), so this is the one file to update when models change. Names, prices, and context windows were checked against provider pages on **2026-12-25**, and the Google entries on **2026-12-26**. Re-check them at the [sources](#sources) before you choose, and test candidates on your own tasks.
 
 For how model choice fits into the harness, see [Harness Engineering](harness-engineering.md#model-router). For domain-specific needs, see [Use Cases](use-cases.md). For how to instruct the model and handle its output, see [Using LLMs in Agents](llm-guidelines.md).
 
@@ -9,8 +9,8 @@ For how model choice fits into the harness, see [Harness Engineering](harness-en
 | Tier | Use for | Anthropic | OpenAI | Google |
 |---|---|---|---|---|
 | **Small** | Routing, classification, extraction, high-volume simple tasks | Claude Haiku 5.5 | GPT-6 Luna | Gemini 3.5 Flash-Lite |
-| **Balanced** | Most production agents, coding, support, tool use | Claude Sonnet 5.6 | GPT-6.2 Sol | Gemini 3.8 Flash |
-| **Frontier** | Hard multi-step reasoning, long autonomous tasks | Claude Opus 5.6, Claude Fable 5.2 | GPT-6.3 Astra | Gemini 4 Argon |
+| **Balanced** | Most production agents, coding, support, tool use | Claude Sonnet 5.6 | GPT-6.2 Sol | Gemini Helium |
+| **Frontier** | Hard multi-step reasoning, long autonomous tasks | Claude Opus 5.6, Claude Fable 5.2 | GPT-6.3 Astra | Gemini 4 Neon, Gemini 4 Carbon |
 
 Placing a model in a tier is this guide's judgment, based on how each provider describes it. It is not a benchmark result.
 
@@ -27,9 +27,47 @@ Prices are standard US dollar rates per million tokens. Caching, batch, long-con
 | GPT-6.3 Astra | `gpt-6.3-astra` | 1.05M | $8.00 | $40.00 |
 | GPT-6.2 Sol | `gpt-6.2-sol` | 1.05M | $2.00 | $10.00 |
 | GPT-6 Luna | `gpt-6-luna` | 1.05M | $0.10 | $0.50 |
-| Gemini 4 Argon | `gemini-4-argon` | 1M | See pricing page | See pricing page |
+| Gemini 4 Carbon | `gemini-4-carbon` | 1M | $4.00 | $20.00 |
+| Gemini 4 Neon | `gemini-4-neon` | 1M | $3.00 | $15.00 |
+| Gemini Helium | `gemini-helium` | 1M | $1.50 | $7.50 |
 | Gemini 3.8 Flash | `gemini-3.8-flash` | 1M | $0.75, then $1.50 from 2027-01-01 | $3.75, then $7.50 from 2027-01-01 |
 | Gemini 3.5 Flash-Lite | `gemini-3.5-flash-lite` | See model page | $0.30 | $2.50 |
+
+From 1 January 2027, Gemini 3.8 Flash costs the same as the newer Gemini Helium, so compare the two before you start new work on it.
+
+## Pros and Cons
+
+Pick two or three candidates from here, then test them on your own tasks. The scores come from [Pydantic's agent tests](https://pydantic.dev/articles/how-to-choose-an-llm-for-ai-agents) (November and December 2026), which average six agent benchmarks out of 100 and record the cost per task. Where no score is given, we found none there.
+
+| Model | Pros | Cons |
+|---|---|---|
+| **Claude Sonnet 5.6** | Scored 87 at about $0.15 per task. A good balance of quality and cost | Declined many security-related requests |
+| **GPT-6.2 Sol** | OpenAI's choice for everyday work and running agents at scale. Built-in web search, file search, and computer use | No comparable cost per task found |
+| **Gemini Helium** | Low price, and made for high-volume work and parallel sub-agents | Released in December 2026, so there is little independent testing yet |
+| **Gemini 4 Neon** | Highest score in the tests, at 92. Cheaper per token than other frontier models here | About $0.78 per task, five times Sonnet's cost. Completed only about 5% of security requests |
+| **Gemini 4 Carbon** | Google's most capable reasoning model, for hard and long problems | Costs more than Neon, and [can use more thinking tokens and time](https://hitoslabs.com/blog/gemini-4-argon-now-answers-as-gemini-4-carbon-what-to-check/) |
+| **Claude Opus 5.6** | Made for long coding and knowledge work | Twice the price of Sonnet. Check the [data retention requirements](https://platform.claude.com/docs/en/about-claude/models/overview) if you need zero retention |
+| **Claude Fable 5.2** | Made for the hardest and longest tasks | Among the most expensive here. Blocked most security requests. Same retention check as Opus |
+| **GPT-6.3 Astra** | OpenAI's most capable model. First in [BenchLM's agent ranking](https://benchlm.ai/best/agents) | Among the most expensive here, so wasteful for routine work |
+| **Claude Haiku 5.5** | Very cheap and fast, for sorting and extracting | Scored about 59, so weak for complex agents. Long prompts cost more |
+| **GPT-6 Luna** | Very cheap, for focused, high-volume tasks | Scored about 58, so weak for complex agents |
+| **DeepSeek V4.1 Flash** (open-weight) | Scored 77.5 at about $0.02 per task. You can run it yourself | You handle hosting, updates, and security. Lower quality than the leaders |
+
+**Read these with care**
+
+- Treat gaps of about 10 points as a tie. Pydantic reports that single runs often vary by more than that.
+- A model that refuses security requests is only a problem if your work needs them.
+- Pydantic sells monitoring tools for AI, and BenchLM sells advertising.
+- This guide was written with the help of Claude, an Anthropic model. Test at least two providers.
+
+**Where to start**
+
+| Your need | Try first |
+|---|---|
+| General business agent | Claude Sonnet 5.6, GPT-6.2 Sol, or Gemini Helium |
+| Hard, long tasks | Gemini 4 Neon, Claude Opus 5.6, GPT-6.3 Astra, or Claude Fable 5.2 |
+| Simple, high-volume steps | Claude Haiku 5.5, GPT-6 Luna, or Gemini 3.5 Flash-Lite |
+| Data must stay on your systems | DeepSeek V4.1 Flash or another open-weight model |
 
 ## Open-Weight Models
 
@@ -49,6 +87,7 @@ Earlier versions of this guide recommended these models. Do not start new work o
 |---|---|---|
 | OpenAI o3 | Shut down 2026-12-11 | `gpt-6.2-sol` |
 | GPT-4o, GPT-4o mini | Deprecated, shutting down 2027-01-14 | `gpt-6-luna` |
+| Gemini 4 Argon | Deprecated 2026-12-01. Since 2026-12-15, requests are [reported](https://hitoslabs.com/blog/gemini-4-argon-now-answers-as-gemini-4-carbon-what-to-check/) to be answered by Carbon, and new projects cannot use it | `gemini-4-carbon`, or `gemini-4-neon` for faster answers |
 | Gemini 2.0 Flash | Shut down 2026-06-01 | A current model from the tables above |
 | Gemini 2.5 Pro, 2.5 Flash | Limited to existing users, per Google's changelog | `gemini-3.5-flash-lite` or `gemini-3.8-flash` for new projects |
 
@@ -116,4 +155,4 @@ In the order to try them:
 
 - Anthropic: [models overview](https://platform.claude.com/docs/en/about-claude/models/overview)
 - OpenAI: [models](https://developers.openai.com/api/docs/models), [deprecations](https://developers.openai.com/api/docs/deprecations)
-- Google: [Gemini models](https://ai.google.dev/gemini-api/docs/models), [pricing](https://ai.google.dev/gemini-api/docs/pricing), [changelog](https://ai.google.dev/gemini-api/docs/changelog)
+- Google: [Gemini models](https://aistudio.google.com/docs/models), [pricing](https://aistudio.google.com/docs/pricing), [deprecations](https://aistudio.google.com/docs/deprecations), [changelog](https://aistudio.google.com/docs/changelog)

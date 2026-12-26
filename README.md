@@ -70,7 +70,7 @@ graph TD
 | [Operations and Usage](docs/operations.md) | Staged autonomy, releases, incidents, data retention, and how to work with agents |
 | [2027 Outlook](docs/outlook-2027.md) | Scheduled rules, labeled predictions, and a checklist by quarter |
 | [Use Cases](docs/use-cases.md) | Applications by domain, reference architectures, and a worked example (attendance dashboard assistant) |
-| [Model Selection](docs/models.md) | Current models by tier, how to choose, and reducing cost. The only file that names models |
+| [Model Selection](docs/models.md) | Current models by tier, pros and cons, how to choose, and reducing cost. The only file that names models |
 | [Flow Diagrams](docs/flow-diagram.md) | Detailed Mermaid diagrams |
 | [Quick Reference](docs/quick-reference.md) | One-page cheat sheet |
 | [References](docs/references.md) | Papers and standards behind the techniques |
