@@ -1,6 +1,6 @@
 # Lessons
 
-Eight lessons of about 90 minutes. Each has goals, reading, an activity, and a quick check. The [teacher guide](teacher-guide.md) has timings and answers.
+Eight lessons of about 90 minutes. Each has goals, reading, an activity, and a quick check.
 
 ## Table of Contents
 
@@ -67,6 +67,8 @@ Eight lessons of about 90 minutes. Each has goals, reading, an activity, and a q
 **Activity: improve it.** Rewrite "Write about dogs" so that two different people would produce similar results.
 
 **Code:** complete Exercise 1 in [starter.py](exercises/starter.py), then run `python3 training/exercises/check.py`.
+
+**Go further:** the [prompt and context lesson](prompt-and-context/README.md) shows what good instructions can and cannot fix, with a free model on your own computer.
 
 **Quick check:** who actually runs the tool, the model or your code? Why does that matter?
 

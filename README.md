@@ -4,7 +4,7 @@ A practical guideline for using large language models (LLMs) with AI agents: how
 
 **New here?** Start with [Using LLMs in Agents](docs/llm-guidelines.md) for the core guidelines, or the [Quick Reference](docs/quick-reference.md) for the architecture.
 
-**Learning or teaching?** The [student course](training/README.md) has eight lessons, self-checking exercises, free tutorials, and a career guide.
+**Learning or teaching?** The [student course](training/README.md) has eight lessons, self-checking exercises, free tutorials, and a career guide. In [Build Your Own App](training/build-an-app/README.md), beginners and small businesses make a working app with a free AI model.
 
 ## Architecture Diagram
 
@@ -61,7 +61,9 @@ graph TD
 | [Architecture Guide](docs/architecture.md) | When to use an agent, and a full breakdown of every layer and step |
 | [Harness Engineering](docs/harness-engineering.md) | The code and infrastructure around the model: tool design, context, caching, recovery, checklist |
 | [Example agent](examples/README.md) | Runnable minimal harness with tests (standard library only) |
-| [Student Course](training/README.md) | Guidelines, lessons, exercises, free tutorials, career guide, and teacher notes |
+| [Student Course](training/README.md) | Guidelines, lessons, exercises, free tutorials, and career guide |
+| [Prompt and Context Engineering](training/prompt-and-context/README.md) | A lesson and lab on asking well and giving the model the right facts |
+| [Build Your Own App](training/build-an-app/README.md) | Six-session class with a starter app that runs on a free local model |
 | [Evaluation and Testing](docs/evaluation.md) | How to measure whether an agent works |
 | [Security Threat Model](docs/security.md) | Prompt injection, excessive agency, exfiltration, tampered models, MCP and multi-agent risks, OWASP mapping, and controls |
 | [Guardrails](docs/guardrails.md) | Which checks and limits to use, where they go, and how to test them |
@@ -128,8 +130,9 @@ ai-agent-architecture/
 │   ├── lessons.md
 │   ├── free-tutorials.md
 │   ├── careers.md
-│   ├── teacher-guide.md              # Contains answers
-│   └── exercises/                    # starter.py, check.py, solutions.py
+│   ├── prompt-and-context/           # Lesson and prompt_lab.py
+│   ├── build-an-app/                 # Class workbook, guides, and starter app
+│   └── exercises/                    # starter.py, check.py
 └── scripts/
     └── generate_diagram.py           # Regenerates the PNG (requires Pillow)
 ```

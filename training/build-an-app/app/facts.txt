@@ -1,0 +1,6 @@
+Business name: My Small Business
+What we do: repair and tune bicycles
+We do not: repair electric bikes
+Hours: Monday to Saturday, 9:00 to 17:00. Closed on Sunday.
+Prices: brake adjustment $25. Flat tire $15.
+How to visit: no appointment needed

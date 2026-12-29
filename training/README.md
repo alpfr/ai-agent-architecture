@@ -6,6 +6,8 @@ A short course for students who are new to large language models (LLMs) and AI a
 **Time:** eight lessons of about 90 minutes each.
 **Cost:** nothing. The exercises run offline, with no API key or AI account.
 
+**Want to build an app instead?** Start with [Build Your Own App](build-an-app/README.md). No coding experience is needed.
+
 ## Your Path
 
 ```mermaid
@@ -55,7 +57,10 @@ Work through the lessons in order, because each one builds on the last. After th
 | [Exercises](exercises/starter.py) | Five short Python exercises that check themselves |
 | [Free Tutorials](free-tutorials.md) | Free courses and videos, with the level and any limits |
 | [Career Guide](careers.md) | Roles, what employers ask for, and what to expect |
-| [Teacher Guide](teacher-guide.md) | Lesson timing, answers, project marking guide, and adaptations |
+| [Prompt and Context Engineering](prompt-and-context/README.md) | How to ask well, what to include, and a lab with a free model |
+| [Build Your Own App](build-an-app/README.md) | A separate class for students and small businesses. Everyone leaves with a working app |
+
+Teachers: the answers, timings, and marking guide are kept in a separate private folder. They are not part of this repository.
 
 ## What You Will Be Able to Do
 

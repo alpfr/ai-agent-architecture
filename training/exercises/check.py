@@ -1,7 +1,7 @@
 """Checks the exercises in starter.py.
 
-    python3 training/exercises/check.py              # check your answers
-    python3 training/exercises/check.py solutions    # check the reference answers
+    python3 training/exercises/check.py                  # checks starter.py
+    python3 training/exercises/check.py my_answers.py    # checks another file
 """
 
 from __future__ import annotations
@@ -18,7 +18,11 @@ sys.path.insert(0, str(HERE.parents[1] / "examples"))
 from minimal_agent import (  # noqa: E402
     Agent, Final, ScriptedModel, ToolCall, check_args, default_registry)
 
-work = importlib.import_module("solutions" if sys.argv[1:] == ["solutions"] else "starter")
+answers = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else HERE / "starter.py"
+if not answers.is_file():
+    sys.exit(f"Cannot find {answers}")
+sys.path.insert(0, str(answers.parent))
+work = importlib.import_module(answers.stem)
 
 
 class Exercise1NewTool(unittest.TestCase):

@@ -61,6 +61,15 @@ flowchart TD
 | [LLM Course](https://huggingface.co/learn/llm-course/chapter1/1) | Hugging Face | Working with open models | Needs good Python. About 6 to 8 hours per chapter. No certificate at present |
 | [Neural Networks: Zero to Hero](https://karpathy.ai/zero-to-hero.html) | Andrej Karpathy | Building a small GPT from nothing, on video | Needs solid Python and some calculus. Long and demanding |
 
+## Prompt and Context Engineering
+
+| Tutorial | From | Good for | Know before you start |
+|---|---|---|---|
+| [Our own lesson and lab](prompt-and-context/README.md) | This course | Beginners. Compares four setups on a free model | Needs Ollama |
+| [Prompt Engineering Guide](https://www.promptingguide.ai/) | DAIR.AI | Techniques with examples, and a section on [context engineering](https://www.promptingguide.ai/guides/context-engineering-guide) | The guide is free to read. The site also sells paid courses |
+| [Prompt design strategies](https://ai.google.dev/gemini-api/docs/prompting-strategies) | Google | Clear, short advice with examples | Examples use Gemini |
+| [Effective context engineering for AI agents](https://anthropic.com/engineering/effective-context-engineering-for-ai-agents) | Anthropic | Why more context is not always better | An article, for students who have finished Lesson 4 |
+
 ## Building Agents
 
 | Tutorial | From | Good for | Know before you start |
